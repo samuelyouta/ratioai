@@ -9,6 +9,7 @@ import {
   deleteMeal,
   formatServings,
   getMeals,
+  updateMeal,
   itemServings,
   mealDay,
   setMealItemServings,
@@ -70,6 +71,20 @@ const MealDetails = () => {
     deleteMeal(meal.id);
     toast.success(t("hist.deleted"));
     navigate("/app/history");
+  };
+
+  const handleSave = () => {
+    const ok = updateMeal(meal.id, {
+      title: meal.title,
+      items: meal.items,
+      notes: meal.notes,
+      verified: meal.verified,
+    });
+    if (!ok) {
+      toast.error(t("md.updateFail"), { description: t("md.storage") });
+      return;
+    }
+    toast.success(t("hist.updated"));
   };
 
   const changeServings = (index: number, next: number) => {
@@ -316,8 +331,17 @@ const MealDetails = () => {
         )}
 
         <Button
-          onClick={() => navigate(`/app/history?edit=${meal.id}`)}
+          type="button"
+          onClick={handleSave}
           className="w-full gradient-glow text-primary-foreground font-semibold"
+        >
+          {t("hist.save")}
+        </Button>
+        <Button
+          type="button"
+          variant="outline"
+          onClick={() => navigate(`/app/history?edit=${meal.id}`)}
+          className="w-full mt-2"
         >
           {t("md.editMeal")}
         </Button>

@@ -8,11 +8,14 @@ export function Sheet({
   title,
   onClose,
   children,
+  footer,
 }: {
   open: boolean;
   title: string;
   onClose: () => void;
   children: ReactNode;
+  /** Stays visible under the fields, including while the sheet scrolls. */
+  footer?: ReactNode;
 }) {
   const { t } = useT();
   return (
@@ -33,9 +36,9 @@ export function Sheet({
             animate={{ y: 0 }}
             exit={{ y: "100%" }}
             transition={{ type: "spring", stiffness: 320, damping: 34 }}
-            className="relative w-full max-h-[88vh] overflow-y-auto bg-background border-t border-border rounded-t-3xl px-5 pt-4 pb-6 safe-bottom"
+            className="relative flex w-full max-h-[88vh] flex-col overflow-hidden bg-background border-t border-border rounded-t-3xl px-5 pt-4 pb-6 safe-bottom"
           >
-            <div className="flex items-center justify-between mb-4">
+            <div className="mb-4 flex shrink-0 items-center justify-between">
               <h3 className="text-base font-semibold text-foreground">{title}</h3>
               <button
                 onClick={onClose}
@@ -45,7 +48,8 @@ export function Sheet({
                 <X className="w-4 h-4 text-foreground" />
               </button>
             </div>
-            {children}
+            <div className="min-h-0 flex-1 overflow-y-auto">{children}</div>
+            {footer && <div className="shrink-0 pt-3">{footer}</div>}
           </motion.div>
         </div>
       )}
