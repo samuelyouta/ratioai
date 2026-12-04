@@ -155,13 +155,29 @@ export async function configureRevenueCat(appUserId?: string): Promise<boolean> 
   return true;
 }
 
-export async function loginRevenueCat(appUserId: string) {
+/** Email and name make the customer findable in the RevenueCat dashboard search. */
+async function setRevenueCatContact(contact: { email?: string | null; name?: string | null }) {
+  const email = contact.email?.trim();
+  const name = contact.name?.trim();
+  try {
+    if (email) await Purchases.setEmail({ email });
+    if (name) await Purchases.setDisplayName({ displayName: name });
+  } catch (e) {
+    console.warn("RevenueCat attributes failed", e);
+  }
+}
+
+export async function loginRevenueCat(
+  appUserId: string,
+  contact: { email?: string | null; name?: string | null } = {},
+) {
   if (!isNative()) return null;
   // Without a configured SDK every later call throws and leaves the paywall
   // gate spinning forever, so bail out instead of calling logIn().
   if (!(await configureRevenueCat(appUserId))) return null;
   try {
     const { customerInfo } = await Purchases.logIn({ appUserID: appUserId });
+    await setRevenueCatContact(contact);
     return customerInfo;
   } catch (e) {
     console.warn("RevenueCat login failed", e);
