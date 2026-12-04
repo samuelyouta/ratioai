@@ -142,7 +142,7 @@ const MealDetails = () => {
   };
 
   return (
-    <div className="min-h-screen bg-background pb-32">
+    <div className="min-h-screen bg-background pb-52">
       <div className="px-6 safe-top pb-3 flex items-center justify-between">
         <button
           onClick={() => navigate(-1)}
@@ -332,16 +332,9 @@ const MealDetails = () => {
 
         <Button
           type="button"
-          onClick={handleSave}
-          className="w-full gradient-glow text-primary-foreground font-semibold"
-        >
-          {t("hist.save")}
-        </Button>
-        <Button
-          type="button"
           variant="outline"
           onClick={() => navigate(`/app/history?edit=${meal.id}`)}
-          className="w-full mt-2"
+          className="w-full"
         >
           {t("md.editMeal")}
         </Button>
@@ -353,6 +346,16 @@ const MealDetails = () => {
           {t("md.view", { day: formatDayLabel(mealDay(meal)).toLowerCase() })}
         </button>
       </motion.div>
+
+      <div className="fixed inset-x-0 bottom-above-nav z-30 px-6">
+        <Button
+          type="button"
+          onClick={handleSave}
+          className="w-full max-w-lg mx-auto flex h-12 gradient-glow shadow-glow text-primary-foreground font-semibold"
+        >
+          {t("hist.save")}
+        </Button>
+      </div>
 
       <BottomNav />
     </div>

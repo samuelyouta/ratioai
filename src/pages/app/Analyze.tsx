@@ -432,7 +432,7 @@ const Analyze = () => {
   }
 
   return (
-    <div className="min-h-screen bg-background pb-8">
+    <div className="min-h-screen bg-background">
       <div className="px-6 safe-top pb-4 flex items-center justify-between">
         <button
           onClick={() => navigate(logPath)}
@@ -625,6 +625,9 @@ const Analyze = () => {
           </div>
         </div>
 
+      </div>
+
+      <div className="sticky bottom-0 z-30 px-6 pt-3 bg-background/95 backdrop-blur border-t border-border safe-bottom">
         <motion.button
           whileTap={{ scale: 0.97 }}
           onClick={handleSave}
