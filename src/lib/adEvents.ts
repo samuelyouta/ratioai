@@ -1,5 +1,6 @@
 import * as meta from "@/lib/metaAds";
 import * as tiktok from "@/lib/tiktokAds";
+import * as appsflyer from "@/lib/appsflyerAds";
 
 /**
  * Single entry point for marketing events. Each ad platform reports the same
@@ -7,6 +8,7 @@ import * as tiktok from "@/lib/tiktokAds";
  * which platforms are switched on. Every platform is dormant until configured, and
  * a failure in one never affects the others or the app.
  *
+ * AppsFlyer is the measurement partner (MMP) that attributes installs across networks.
  * Apple Ads attribution does not send events: it is handled by RevenueCat (see appleAds.ts).
  * No health data is ever included.
  */
@@ -17,6 +19,7 @@ const REGISTERED_KEY_PREFIX = "ratioai.ads.registered.";
 export function initAdTracking(): void {
   void meta.initMetaAds();
   void tiktok.initTikTokAds();
+  void appsflyer.initAppsFlyer();
 }
 
 function fanOut(...calls: Array<() => Promise<void>>): void {
@@ -33,6 +36,7 @@ function trackRegistration(method: string): void {
   fanOut(
     () => meta.trackRegistration(method),
     () => tiktok.trackRegistration(method),
+    () => appsflyer.trackRegistration(method),
   );
 }
 
@@ -43,7 +47,9 @@ function trackRegistrationIfNew(user: {
   app_metadata?: { provider?: string };
 }): boolean {
   if (!user.created_at) return false;
-  if (!meta.isMetaAdsEnabled() && !tiktok.isTikTokAdsEnabled()) return false;
+  if (!meta.isMetaAdsEnabled() && !tiktok.isTikTokAdsEnabled() && !appsflyer.isAppsFlyerEnabled()) {
+    return false;
+  }
 
   const age = Date.now() - new Date(user.created_at).getTime();
   if (!Number.isFinite(age) || age < 0 || age > REGISTRATION_WINDOW_MS) return false;
@@ -71,14 +77,20 @@ export function trackSignIn(user: {
   created_at?: string;
   app_metadata?: { provider?: string };
 }): void {
-  fanOut(() => tiktok.identify(user.id));
+  fanOut(
+    () => tiktok.identify(user.id),
+    () => appsflyer.identify(user.id),
+  );
   if (trackRegistrationIfNew(user)) {
     signedInThisLaunch.add(user.id);
     return;
   }
   if (signedInThisLaunch.has(user.id)) return;
   signedInThisLaunch.add(user.id);
-  fanOut(() => tiktok.trackLogin());
+  fanOut(
+    () => tiktok.trackLogin(),
+    () => appsflyer.trackLogin(),
+  );
 }
 
 export function trackSignOut(): void {
@@ -90,6 +102,7 @@ export function trackOnboardingCompleted(): void {
   fanOut(
     () => meta.trackOnboardingCompleted(),
     () => tiktok.trackOnboardingCompleted(),
+    () => appsflyer.trackOnboardingCompleted(),
   );
 }
 
@@ -97,6 +110,7 @@ export function trackCheckoutStarted(details: tiktok.ProductDetails): void {
   fanOut(
     () => meta.trackCheckoutStarted(details.productId),
     () => tiktok.trackCheckoutStarted(details),
+    () => appsflyer.trackCheckoutStarted(details),
   );
 }
 
@@ -104,6 +118,7 @@ export function trackSubscriptionPurchased(details: tiktok.ProductDetails): void
   fanOut(
     () => meta.trackSubscriptionPurchased(details.productId, details.amount, details.currency),
     () => tiktok.trackSubscriptionPurchased(details),
+    () => appsflyer.trackSubscriptionPurchased(details),
   );
 }
 

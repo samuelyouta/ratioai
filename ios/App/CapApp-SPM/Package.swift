@@ -23,6 +23,7 @@ let package = Package(
         .package(name: "CapgoCapacitorFacebookAnalytics", path: "../../../node_modules/@capgo/capacitor-facebook-analytics"),
         .package(name: "CapgoCapacitorSocialLogin", path: "../../../node_modules/@capgo/capacitor-social-login"),
         .package(name: "RevenuecatPurchasesCapacitor", path: "../../../node_modules/@revenuecat/purchases-capacitor"),
+        .package(name: "AppsflyerCapacitorPlugin", path: "../../../node_modules/appsflyer-capacitor-plugin"),
         .package(name: "CapacitorAppleHealth", path: "../../../plugins/capacitor-apple-health"),
         .package(name: "CapacitorTiktokEvents", path: "../../../plugins/capacitor-tiktok-events")
     ],
@@ -43,6 +44,7 @@ let package = Package(
                 .product(name: "CapgoCapacitorFacebookAnalytics", package: "CapgoCapacitorFacebookAnalytics"),
                 .product(name: "CapgoCapacitorSocialLogin", package: "CapgoCapacitorSocialLogin"),
                 .product(name: "RevenuecatPurchasesCapacitor", package: "RevenuecatPurchasesCapacitor"),
+                .product(name: "AppsflyerCapacitorPlugin", package: "AppsflyerCapacitorPlugin"),
                 .product(name: "CapacitorAppleHealth", package: "CapacitorAppleHealth"),
                 .product(name: "CapacitorTiktokEvents", package: "CapacitorTiktokEvents")
             ]
