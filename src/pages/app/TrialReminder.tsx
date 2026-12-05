@@ -4,6 +4,7 @@ import { motion } from "framer-motion";
 import { Bell, Loader2 } from "lucide-react";
 import { useSubscription } from "@/hooks/useSubscription";
 import { enableTrialReminders } from "@/lib/trialReminder";
+import { syncReminders } from "@/lib/reminders";
 import { useT } from "@/i18n";
 
 const TrialReminder = () => {
@@ -22,6 +23,7 @@ const TrialReminder = () => {
     setBusy(true);
     try {
       await enableTrialReminders();
+      void syncReminders();
     } finally {
       setBusy(false);
       navigate("/app/paywall");

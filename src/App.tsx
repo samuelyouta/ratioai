@@ -35,6 +35,7 @@ import StepGender from "./pages/app/onboarding/StepGender";
 import StepDob from "./pages/app/onboarding/StepDob";
 import StepBody from "./pages/app/onboarding/StepBody";
 import StepSource from "./pages/app/onboarding/StepSource";
+import StepHealth from "./pages/app/onboarding/StepHealth";
 import StepBlocker from "./pages/app/onboarding/StepBlocker";
 import StepActivity from "./pages/app/onboarding/StepActivity";
 import Analyzing from "./pages/app/onboarding/Analyzing";
@@ -69,6 +70,7 @@ const AppRoutes = () => {
       <Route path="/app/onboarding/dob" element={<StepDob />} />
       <Route path="/app/onboarding/body" element={<StepBody />} />
       <Route path="/app/onboarding/activity" element={<StepActivity />} />
+      <Route path="/app/onboarding/health" element={<StepHealth />} />
       <Route path="/app/onboarding/source" element={<StepSource />} />
       <Route path="/app/onboarding/blocker" element={<StepBlocker />} />
       <Route path="/app/onboarding/analyzing" element={<Analyzing />} />

@@ -223,7 +223,7 @@ export function formatDayLong(key: DayKey): string {
  * Two passes so the offset used is the one in force at the answer, which keeps
  * the result correct across DST transitions.
  */
-function instantForWallClock(
+export function instantForWallClock(
   key: DayKey,
   hour: number,
   minute: number,
@@ -246,6 +246,14 @@ function instantForWallClock(
     instant = target - (asUtc - instant);
   }
   return new Date(instant);
+}
+
+/** Start (inclusive) and end (exclusive) instants of the calendar day `key` in `tz`. */
+export function dayBounds(key: DayKey, tz = getTimeZone()): { start: Date; end: Date } {
+  return {
+    start: instantForWallClock(key, 0, 0, 0, tz),
+    end: instantForWallClock(shiftDayKey(key, 1), 0, 0, 0, tz),
+  };
 }
 
 /**

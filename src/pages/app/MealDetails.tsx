@@ -9,6 +9,7 @@ import {
   deleteMeal,
   formatServings,
   getMeals,
+  updateMeal,
   itemServings,
   mealDay,
   setMealItemServings,
@@ -72,6 +73,20 @@ const MealDetails = () => {
     navigate("/app/history");
   };
 
+  const handleSave = () => {
+    const ok = updateMeal(meal.id, {
+      title: meal.title,
+      items: meal.items,
+      notes: meal.notes,
+      verified: meal.verified,
+    });
+    if (!ok) {
+      toast.error(t("md.updateFail"), { description: t("md.storage") });
+      return;
+    }
+    toast.success(t("hist.updated"));
+  };
+
   const changeServings = (index: number, next: number) => {
     if (next < 0.5) return;
     if (!setMealItemServings(meal.id, index, next)) {
@@ -127,7 +142,7 @@ const MealDetails = () => {
   };
 
   return (
-    <div className="min-h-screen bg-background pb-32">
+    <div className="min-h-screen bg-background pb-52">
       <div className="px-6 safe-top pb-3 flex items-center justify-between">
         <button
           onClick={() => navigate(-1)}
@@ -316,8 +331,10 @@ const MealDetails = () => {
         )}
 
         <Button
+          type="button"
+          variant="outline"
           onClick={() => navigate(`/app/history?edit=${meal.id}`)}
-          className="w-full gradient-glow text-primary-foreground font-semibold"
+          className="w-full"
         >
           {t("md.editMeal")}
         </Button>
@@ -329,6 +346,16 @@ const MealDetails = () => {
           {t("md.view", { day: formatDayLabel(mealDay(meal)).toLowerCase() })}
         </button>
       </motion.div>
+
+      <div className="fixed inset-x-0 bottom-above-nav z-30 px-6">
+        <Button
+          type="button"
+          onClick={handleSave}
+          className="w-full max-w-lg mx-auto flex h-12 gradient-glow shadow-glow text-primary-foreground font-semibold"
+        >
+          {t("hist.save")}
+        </Button>
+      </div>
 
       <BottomNav />
     </div>

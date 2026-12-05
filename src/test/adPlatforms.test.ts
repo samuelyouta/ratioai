@@ -17,6 +17,16 @@ const fb = vi.hoisted(() => ({
 const rc = vi.hoisted(() => ({
   enableAdServicesAttributionTokenCollection: vi.fn().mockResolvedValue(undefined),
 }));
+const af = vi.hoisted(() => ({
+  init: vi.fn().mockResolvedValue(undefined),
+  enableDebug: vi.fn().mockResolvedValue(undefined),
+  registerSessionReadyListener: vi.fn(async (onReady: () => void) => {
+    onReady();
+  }),
+  start: vi.fn().mockResolvedValue(undefined),
+  logEvent: vi.fn().mockResolvedValue(undefined),
+  setCustomerUserId: vi.fn().mockResolvedValue(undefined),
+}));
 const platform = vi.hoisted(() => ({ current: "ios" as "ios" | "android" | "web" }));
 
 vi.mock("@capgo/capacitor-app-tracking-transparency", () => ({ AppTrackingTransparency: att }));
@@ -27,6 +37,7 @@ vi.mock("@capgo/capacitor-facebook-analytics", async () => {
   return { ...actual, FacebookAnalytics: fb };
 });
 vi.mock("@/lib/tiktokPlugin", () => ({ TikTokEvents: tt }));
+vi.mock("appsflyer-capacitor-plugin", () => ({ default: af }));
 vi.mock("@revenuecat/purchases-capacitor", () => ({ Purchases: rc }));
 vi.mock("@/lib/native", () => ({
   getPlatform: () => platform.current,
@@ -36,6 +47,7 @@ vi.mock("@/lib/native", () => ({
 import { resetMetaAdsForTests } from "@/lib/metaAds";
 import { resetTikTokAdsForTests, initTikTokAds, isTikTokAdsEnabled } from "@/lib/tiktokAds";
 import { enableAppleAdsAttribution, isAppleAdsEnabled } from "@/lib/appleAds";
+import { initAppsFlyer, isAppsFlyerEnabled, resetAppsFlyerForTests } from "@/lib/appsflyerAds";
 import {
   initAdTracking,
   trackCheckoutStarted,
@@ -62,6 +74,7 @@ describe("ad platforms", () => {
     localStorage.clear();
     resetMetaAdsForTests();
     resetTikTokAdsForTests();
+    resetAppsFlyerForTests();
     resetAdEventsForTests();
     platform.current = "ios";
     att.requestPermission.mockResolvedValue({ status: "authorized" });
@@ -233,6 +246,52 @@ describe("ad platforms", () => {
       expect(tt.identify).not.toHaveBeenCalled();
       expect(tt.trackEvent).not.toHaveBeenCalled();
       expect(localStorage.getItem("ratioai.ads.registered.u3")).toBeNull();
+    });
+  });
+
+  describe("AppsFlyer", () => {
+    const yearly = { productId: "ratioai_pro_yearly", amount: 39.99, currency: "usd" };
+
+    it("is dormant without a dev key or off iOS", async () => {
+      expect(isAppsFlyerEnabled()).toBe(false);
+      expect(await initAppsFlyer()).toBe(false);
+      vi.stubEnv("VITE_APPSFLYER_DEV_KEY", "dev-key");
+      platform.current = "web";
+      expect(isAppsFlyerEnabled()).toBe(false);
+      expect(af.init).not.toHaveBeenCalled();
+    });
+
+    it("starts once after ATT, then waits for session ready before start()", async () => {
+      vi.stubEnv("VITE_APPSFLYER_DEV_KEY", "dev-key");
+      const [a, b] = [initAppsFlyer(), initAppsFlyer()];
+      await flush();
+      expect(await a).toBe(true);
+      expect(await b).toBe(true);
+      expect(att.requestPermission).toHaveBeenCalledTimes(1);
+      expect(af.init).toHaveBeenCalledWith({ devKey: "dev-key", appId: "6787262904" });
+      expect(af.registerSessionReadyListener).toHaveBeenCalledTimes(1);
+      expect(af.start).toHaveBeenCalledTimes(1);
+      expect(af.init.mock.invocationCallOrder[0]).toBeLessThan(af.start.mock.invocationCallOrder[0]);
+    });
+
+    it("sends standard AppsFlyer events with revenue only on af_purchase", async () => {
+      vi.stubEnv("VITE_APPSFLYER_DEV_KEY", "dev-key");
+      trackSignIn({ id: "u7", created_at: new Date().toISOString(), app_metadata: { provider: "apple" } });
+      trackOnboardingCompleted();
+      trackCheckoutStarted(yearly);
+      trackSubscriptionPurchased(yearly);
+      await flush();
+      const sent = af.logEvent.mock.calls.map((c) => c[0]);
+      expect(af.setCustomerUserId).toHaveBeenCalledWith({ customerId: "u7" });
+      expect(sent.map((e) => e.eventName)).toEqual([
+        "af_complete_registration",
+        "af_tutorial_completion",
+        "af_initiated_checkout",
+        "af_purchase",
+        "af_subscribe",
+      ]);
+      expect(sent[3].eventValues).toMatchObject({ af_revenue: 39.99, af_currency: "USD", af_content_id: "ratioai_pro_yearly" });
+      expect(sent[4].eventValues).not.toHaveProperty("af_revenue");
     });
   });
 

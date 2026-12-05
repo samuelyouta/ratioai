@@ -143,6 +143,11 @@
     padding-bottom: max(env(safe-area-inset-bottom), 16px);
   }
 
+  /* Clears the tab bar, including the raised Log button. */
+  .bottom-above-nav {
+    bottom: calc(max(env(safe-area-inset-bottom), 16px) + 4.75rem);
+  }
+
   .no-scrollbar::-webkit-scrollbar {
     display: none;
   }

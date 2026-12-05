@@ -18,7 +18,7 @@ workflows:
         XCODE_SCHEME: "App"
         BUNDLE_ID: "com.ratioai.ios"
         # Must be higher than the last version App Store Connect closed or approved.
-        APP_VERSION: "1.0.4"
+        APP_VERSION: "1.0.5"
       xcode: latest
       node: latest
     integrations:
@@ -43,11 +43,20 @@ workflows:
           grep MARKETING_VERSION ios/App/App.xcodeproj/project.pbxproj
       - name: Set up keychain
         script: keychain initialize
+      - name: Enable HealthKit on the App ID
+        script: |
+          # The entitlements ask for HealthKit, so the App ID and the profile must allow it.
+          BUNDLE_RESOURCE_ID=$(app-store-connect bundle-ids list \
+            --bundle-id-identifier "$BUNDLE_ID" --platform IOS --strict-match-identifier --json \
+            | python3 -c 'import json,sys; print(json.load(sys.stdin)[0]["id"])')
+          app-store-connect bundle-ids enable-capabilities "$BUNDLE_RESOURCE_ID" --capability HealthKit \
+            || echo "HealthKit capability already enabled or could not be changed"
       - name: Fetch signing files
         script: |
           app-store-connect fetch-signing-files "$BUNDLE_ID" \
             --type IOS_APP_STORE \
-            --create
+            --create \
+            --delete-stale-profiles
       - name: Add certificates to keychain
         script: keychain add-certificates
       - name: Grant codesign access to keychain

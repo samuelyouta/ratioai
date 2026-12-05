@@ -48,6 +48,14 @@ const Privacy = () => {
               onboarding (used to estimate calorie and macro targets).
             </li>
             <li>
+              <span className="text-foreground font-medium">Apple Health (optional)</span> — if you connect
+              Apple Health on iPhone, RatioAi reads only your active calories burned (including from Apple
+              Watch) to show them next to the calories you eat. This data stays on your device, is never
+              written back to Apple Health, is never used for advertising or sold, and is never shared with
+              third parties. You can turn access off at any time in Settings › Health › Data Access &amp;
+              Devices › RatioAi.
+            </li>
+            <li>
               <span className="text-foreground font-medium">Glucose / health-adjacent data</span> — RatioAi
               does <span className="text-foreground font-medium">not</span> integrate with CGMs and does
               not currently collect continuous glucose monitor readings. If you type free-text notes that

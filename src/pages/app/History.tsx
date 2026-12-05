@@ -255,9 +255,9 @@ const History = () => {
               animate={{ y: 0, opacity: 1 }}
               exit={{ y: 40, opacity: 0 }}
               onClick={(e) => e.stopPropagation()}
-              className="w-full max-w-md bg-card border border-border rounded-3xl p-5 max-h-[85vh] overflow-y-auto"
+              className="flex w-full max-w-md max-h-[85vh] flex-col overflow-hidden bg-card border border-border rounded-3xl"
             >
-              <div className="flex items-center justify-between mb-4">
+              <div className="flex items-center justify-between px-5 pt-5 mb-4">
                 <h3 className="text-lg font-bold text-foreground">{t("hist.editMeal")}</h3>
                 <button
                   onClick={() => setEditing(null)}
@@ -267,6 +267,7 @@ const History = () => {
                 </button>
               </div>
 
+              <div className="min-h-0 flex-1 overflow-y-auto px-5">
               <label className="text-xs text-muted-foreground">{t("hist.titleLabel")}</label>
               <Input
                 value={editing.title}
@@ -404,9 +405,12 @@ const History = () => {
                 {t("hist.addItem")}
               </Button>
 
-              <Button onClick={handleSaveEdit} className="w-full gradient-glow text-primary-foreground font-semibold">
-                {t("hist.save")}
-              </Button>
+              </div>
+              <div className="shrink-0 px-5 pb-5 pt-3">
+                <Button onClick={handleSaveEdit} className="w-full gradient-glow text-primary-foreground font-semibold">
+                  {t("hist.save")}
+                </Button>
+              </div>
             </motion.div>
           </motion.div>
         )}

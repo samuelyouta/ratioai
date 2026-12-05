@@ -6,6 +6,7 @@ import { ArrowRight } from "lucide-react";
 import { getDraft, setDraft } from "@/lib/onboardingDraft";
 import type { Activity } from "@/lib/profile";
 import { useT } from "@/i18n";
+import { nextAfterActivity } from "@/lib/onboardingRoutes";
 
 const levels: { id: Activity; multiplier: number }[] = [
   { id: "sedentary", multiplier: 1.2 },
@@ -36,11 +37,11 @@ const StepActivity = () => {
   const handleNext = () => {
     if (!activity) return;
     setDraft({ activity });
-    navigate("/app/onboarding/source");
+    navigate(nextAfterActivity());
   };
 
   return (
-    <OnboardingLayout step={5} totalSteps={8}>
+    <OnboardingLayout step={5} totalSteps={9}>
       <div className="mb-6">
         <h2 className="text-3xl sm:text-4xl font-bold text-foreground tracking-tight">{t("activity.title")}</h2>
         <p className="text-muted-foreground mt-2 text-base">{t("activity.subtitle")}</p>

@@ -53,6 +53,10 @@
 	<string>RatioAi uses your camera to photograph meals for AI macro analysis.</string>
 	<key>NSMicrophoneUsageDescription</key>
 	<string>RatioAi uses your microphone so you can describe meals by voice.</string>
+	<key>NSAdvertisingAttributionReportEndpoint</key>
+	<string>https://appsflyer-skadnetwork.com/</string>
+	<key>NSHealthShareUsageDescription</key>
+	<string>RatioAi reads the active calories you burn, including from your Apple Watch, to show them next to the calories you eat. RatioAi never writes to Apple Health.</string>
 	<key>NSPhotoLibraryAddUsageDescription</key>
 	<string>RatioAi can save meal photos to your library when you choose to export them.</string>
 	<key>NSPhotoLibraryUsageDescription</key>

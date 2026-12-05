@@ -28,6 +28,16 @@ import {
 import { scheduleTrialEndReminder } from "@/lib/trialReminder";
 import { isReviewerEmail } from "@/lib/reviewerAccess";
 import { trackCheckoutStarted, trackSubscriptionPurchased } from "@/lib/adEvents";
+import { getProfile } from "@/lib/profile";
+import type { User } from "@supabase/supabase-js";
+
+function revenueCatContact(user: User) {
+  const meta = user.user_metadata ?? {};
+  return {
+    email: user.email,
+    name: meta.full_name || meta.name || getProfile()?.name,
+  };
+}
 
 interface SubscriptionContextValue {
   status: SubscriptionStatus;
@@ -113,9 +123,9 @@ export function SubscriptionProvider({ children }: { children: ReactNode }) {
       }
 
       const { data } = await supabase.auth.getSession();
-      const userId = data.session?.user?.id;
-      if (userId) {
-        const info = await loginRevenueCat(userId);
+      const user = data.session?.user;
+      if (user) {
+        const info = await loginRevenueCat(user.id, revenueCatContact(user));
         if (!cancelled) applyCustomerInfo(info);
       } else {
         await configureRevenueCat();
@@ -128,7 +138,7 @@ export function SubscriptionProvider({ children }: { children: ReactNode }) {
     const { data: authSub } = supabase.auth.onAuthStateChange(async (event, session) => {
       if (!subscriptionRequired) return;
       if (event === "SIGNED_IN" && session?.user) {
-        const info = await loginRevenueCat(session.user.id);
+        const info = await loginRevenueCat(session.user.id, revenueCatContact(session.user));
         if (!cancelled) applyCustomerInfo(info);
         if (!cancelled) await loadOfferings();
       }

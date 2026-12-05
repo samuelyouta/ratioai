@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { motion, AnimatePresence } from "framer-motion";
-import { AlertTriangle, X } from "lucide-react";
+import { AlertTriangle, Bell, X } from "lucide-react";
 import BottomNav from "@/components/BottomNav";
 import TimeZonePicker from "@/components/app/TimeZonePicker";
 import { confirmTimeZone, formatDayLong, todayKey } from "@/lib/dayKey";
@@ -13,6 +13,8 @@ import { useAuth } from "@/hooks/useAuth";
 import { toast } from "sonner";
 import MedicalDisclaimer from "@/components/MedicalDisclaimer";
 import LanguagePicker from "@/components/LanguagePicker";
+import { Switch } from "@/components/ui/switch";
+import { areRemindersEnabled, setRemindersEnabled } from "@/lib/reminders";
 import { useT } from "@/i18n";
 
 const Profile = () => {
@@ -26,6 +28,15 @@ const Profile = () => {
   const [confirmText, setConfirmText] = useState("");
   const [deleting, setDeleting] = useState(false);
   const [today, setToday] = useState(() => todayKey());
+  const [remindersOn, setRemindersOn] = useState(areRemindersEnabled);
+
+  const handleRemindersChange = async (enabled: boolean) => {
+    setRemindersOn(enabled);
+    const granted = await setRemindersEnabled(enabled);
+    if (enabled && !granted) {
+      toast(t("profile.remindersBlocked"), { description: t("profile.remindersBlockedDesc") });
+    }
+  };
 
   const handleSaveProfile = (next: ProfileData) => {
     saveProfile(next);
@@ -131,6 +142,19 @@ const Profile = () => {
 
       <div className="px-6 mb-5">
         <LanguagePicker variant="row" />
+      </div>
+
+      <div className="px-6 mb-5">
+        <label className="w-full flex items-center gap-3 p-4 rounded-2xl bg-card border border-border">
+          <div className="w-9 h-9 rounded-xl bg-secondary flex items-center justify-center shrink-0">
+            <Bell className="w-4 h-4 text-muted-foreground" />
+          </div>
+          <div className="flex-1 min-w-0">
+            <p className="text-sm font-semibold text-foreground">{t("profile.reminders")}</p>
+            <p className="text-xs text-muted-foreground">{t("profile.remindersDesc")}</p>
+          </div>
+          <Switch checked={remindersOn} onCheckedChange={(v) => void handleRemindersChange(v)} />
+        </label>
       </div>
 
       <div className="px-6 mb-5">

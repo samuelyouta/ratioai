@@ -126,7 +126,32 @@ export function ItemEditorSheet({ open, item, onSave, onRemove, onClose }: Edito
   const show = (key: keyof typeof errors) => submitted && errors[key];
 
   return (
-    <Sheet open={open} title={creating ? t("item.addManual") : t("item.edit")} onClose={onClose}>
+    <Sheet
+      open={open}
+      title={creating ? t("item.addManual") : t("item.edit")}
+      onClose={onClose}
+      footer={
+        <div className="flex gap-2">
+          {onRemove && !creating && (
+            <button
+              type="button"
+              onClick={onRemove}
+              className="h-12 px-4 rounded-xl bg-secondary text-destructive flex items-center gap-1.5 text-sm font-medium"
+            >
+              <Trash2 className="w-4 h-4" />
+              {t("item.remove")}
+            </button>
+          )}
+          <button
+            type="button"
+            onClick={handleSave}
+            className="flex-1 h-12 rounded-xl gradient-glow shadow-glow text-sm font-semibold text-primary-foreground"
+          >
+            {creating ? t("item.addToMeal") : t("item.saveChanges")}
+          </button>
+        </div>
+      }
+    >
       <div className="space-y-3">
         <Field
           label={t("item.name")}
@@ -188,24 +213,6 @@ export function ItemEditorSheet({ open, item, onSave, onRemove, onClose }: Edito
             {t("item.invalid")}
           </p>
         )}
-
-        <div className="flex gap-2 pt-2">
-          {onRemove && !creating && (
-            <button
-              onClick={onRemove}
-              className="h-12 px-4 rounded-xl bg-secondary text-destructive flex items-center gap-1.5 text-sm font-medium"
-            >
-              <Trash2 className="w-4 h-4" />
-              {t("item.remove")}
-            </button>
-          )}
-          <button
-            onClick={handleSave}
-            className="flex-1 h-12 rounded-xl gradient-glow shadow-glow text-sm font-semibold text-primary-foreground"
-          >
-            {creating ? t("item.addToMeal") : t("item.saveChanges")}
-          </button>
-        </div>
       </div>
     </Sheet>
   );
