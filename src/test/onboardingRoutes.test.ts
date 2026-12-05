@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from "vitest";
-import { ONBOARDING_ROUTES, previousOnboardingRoute } from "@/lib/onboardingRoutes";
+import { ONBOARDING_ROUTES, nextAfterActivity, previousOnboardingRoute } from "@/lib/onboardingRoutes";
 import { calculateTargets, saveProfile, type Profile } from "@/lib/profile";
 
 describe("previousOnboardingRoute", () => {
@@ -7,7 +7,14 @@ describe("previousOnboardingRoute", () => {
 
   it("goes to the previous step", () => {
     expect(previousOnboardingRoute(1)).toBe(ONBOARDING_ROUTES[0]);
-    expect(previousOnboardingRoute(7)).toBe(ONBOARDING_ROUTES[6]);
+    expect(previousOnboardingRoute(5)).toBe(ONBOARDING_ROUTES[4]);
+    expect(previousOnboardingRoute(8)).toBe(ONBOARDING_ROUTES[7]);
+  });
+
+  it("skips the Apple Health step outside the iOS app", () => {
+    const sourceStep = ONBOARDING_ROUTES.indexOf("/app/onboarding/source");
+    expect(previousOnboardingRoute(sourceStep)).toBe("/app/onboarding/activity");
+    expect(nextAfterActivity()).toBe("/app/onboarding/source");
   });
 
   it("leaves the first step for the welcome screen when new", () => {

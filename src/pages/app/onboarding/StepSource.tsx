@@ -30,7 +30,7 @@ const StepSource = () => {
   };
 
   return (
-    <OnboardingLayout step={6} totalSteps={8}>
+    <OnboardingLayout step={7} totalSteps={9}>
       <div className="mb-6">
         <h2 className="text-3xl sm:text-4xl font-bold text-foreground tracking-tight">
           {t("source.title")}

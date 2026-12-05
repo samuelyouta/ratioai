@@ -1,5 +1,5 @@
 import { motion, AnimatePresence } from "framer-motion";
-import { Plus, Snowflake, Trash2 } from "lucide-react";
+import { Heart, Plus, Snowflake, Trash2 } from "lucide-react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import ProgressRing from "@/components/ProgressRing";
@@ -36,6 +36,12 @@ import {
   type DayKey,
 } from "@/lib/dayKey";
 import { readDayParam, withDay } from "@/lib/loggingDay";
+import {
+  connectAppleHealth,
+  getActiveCaloriesForDay,
+  isAppleHealthConnected,
+  supportsAppleHealth,
+} from "@/lib/appleHealth";
 import { toast } from "sonner";
 import MedicalDisclaimer from "@/components/MedicalDisclaimer";
 import { useMealLogVersion, useTodayKey } from "@/hooks/useMealLog";
@@ -70,6 +76,31 @@ const Today = () => {
 
   const totals = useMemo(() => sumMeals(meals), [meals]);
   const streak = getProtectedStreak();
+
+  const [healthConnected, setHealthConnected] = useState(isAppleHealthConnected);
+  const [burned, setBurned] = useState<number | null>(null);
+
+  useEffect(() => {
+    if (!healthConnected) return;
+    let cancelled = false;
+    const load = () =>
+      void getActiveCaloriesForDay(selectedDay).then((kcal) => {
+        if (!cancelled) setBurned(kcal);
+      });
+    load();
+    const onVisible = () => {
+      if (document.visibilityState === "visible") load();
+    };
+    document.addEventListener("visibilitychange", onVisible);
+    return () => {
+      cancelled = true;
+      document.removeEventListener("visibilitychange", onVisible);
+    };
+  }, [healthConnected, selectedDay]);
+
+  const handleConnectHealth = async () => {
+    if (await connectAppleHealth()) setHealthConnected(true);
+  };
 
   const selectDay = useCallback(
     (day: DayKey) => {
@@ -164,10 +195,21 @@ const Today = () => {
           </div>
           <div className="w-px h-8 bg-border" />
           <div>
-            <p className="text-lg font-bold text-foreground">0</p>
+            <p className="text-lg font-bold text-foreground">{burned ?? 0}</p>
             <p className="text-[11px] text-muted-foreground">{t("today.burned")}</p>
           </div>
         </div>
+
+        {supportsAppleHealth() && !healthConnected && (
+          <button
+            type="button"
+            onClick={() => void handleConnectHealth()}
+            className="mt-4 flex items-center gap-2 rounded-full border border-primary/40 bg-card px-4 py-2 text-xs font-semibold text-primary"
+          >
+            <Heart className="w-3.5 h-3.5" fill="currentColor" />
+            {t("today.connectHealth")}
+          </button>
+        )}
       </motion.div>
 
       <div className="px-6 mb-6">

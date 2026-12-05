@@ -49,7 +49,7 @@ const StepDob = () => {
   };
 
   return (
-    <OnboardingLayout step={3} totalSteps={8}>
+    <OnboardingLayout step={3} totalSteps={9}>
       <div className="mb-6">
         <h2 className="text-3xl sm:text-4xl font-bold text-foreground tracking-tight">
           {t("dob.title")}

@@ -248,6 +248,14 @@ function instantForWallClock(
   return new Date(instant);
 }
 
+/** Start (inclusive) and end (exclusive) instants of the calendar day `key` in `tz`. */
+export function dayBounds(key: DayKey, tz = getTimeZone()): { start: Date; end: Date } {
+  return {
+    start: instantForWallClock(key, 0, 0, 0, tz),
+    end: instantForWallClock(shiftDayKey(key, 1), 0, 0, 0, tz),
+  };
+}
+
 /**
  * Timestamp to stamp an entry being logged onto `key`.
  * Today keeps the real time of logging; a past or future day reuses the
