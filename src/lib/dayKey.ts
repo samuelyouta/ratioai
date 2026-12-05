@@ -223,7 +223,7 @@ export function formatDayLong(key: DayKey): string {
  * Two passes so the offset used is the one in force at the answer, which keeps
  * the result correct across DST transitions.
  */
-function instantForWallClock(
+export function instantForWallClock(
   key: DayKey,
   hour: number,
   minute: number,
