@@ -5,7 +5,7 @@ import { Loader2, Mail, CheckCircle } from "lucide-react";
 import { Capacitor } from "@capacitor/core";
 import { signInWithOAuth, getEmailRedirectUrl, formatOAuthError, consumeAuthRedirect } from "@/lib/auth";
 import { supabase } from "@/integrations/supabase/client";
-import { syncUserData } from "@/lib/userSync";
+import { syncUserDataBeforeRouting } from "@/lib/userSync";
 import { getProfile } from "@/lib/profile";
 
 interface AuthOptionsProps {
@@ -35,7 +35,7 @@ const AuthOptions = ({ redirectPath = "/app", compact }: AuthOptionsProps) => {
       setErr("Signed in, but no session was created. Try again.");
       return;
     }
-    await syncUserData(session.user.id);
+    await syncUserDataBeforeRouting(session.user.id);
     const next = getProfile() ? consumeAuthRedirect(redirectPath) : "/app/welcome";
     navigate(next, { replace: true });
   };

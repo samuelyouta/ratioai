@@ -11,7 +11,7 @@ import {
   parseAuthParamsFromUrl,
 } from "@/lib/auth";
 import { getProfile } from "@/lib/profile";
-import { syncUserData } from "@/lib/userSync";
+import { syncUserDataBeforeRouting } from "@/lib/userSync";
 import { supabase } from "@/integrations/supabase/client";
 
 const seenAuthUrls = new Set<string>();
@@ -38,9 +38,8 @@ const AuthDeepLink = () => {
         navigate("/app/signin", { replace: true, state: { error: "Sign-in did not complete. Try again." } });
         return;
       }
-      const next = getPostSignInPath(Boolean(getProfile()), consumeAuthRedirect());
-      navigate(next, { replace: true });
-      void syncUserData(userId);
+      await syncUserDataBeforeRouting(userId);
+      navigate(getPostSignInPath(Boolean(getProfile()), consumeAuthRedirect()), { replace: true });
     };
 
     const finish = async (url: string, source: "launch" | "open") => {

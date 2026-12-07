@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
 import { consumeAuthRedirect, getPostSignInPath } from "@/lib/auth";
-import { syncUserData } from "@/lib/userSync";
+import { syncUserDataBeforeRouting } from "@/lib/userSync";
 import { getProfile } from "@/lib/profile";
 
 /**
@@ -20,12 +20,12 @@ const AuthCallback = () => {
     const code = params.get("code");
     const authError = params.get("error_description") || params.get("error");
 
-    const finish = (userId: string) => {
+    const finish = async (userId: string) => {
       if (doneRef.current) return;
       doneRef.current = true;
-      const next = getPostSignInPath(Boolean(getProfile()), consumeAuthRedirect());
-      navigate(next, { replace: true });
-      void syncUserData(userId);
+      setMessage("Restoring your data…");
+      await syncUserDataBeforeRouting(userId);
+      navigate(getPostSignInPath(Boolean(getProfile()), consumeAuthRedirect()), { replace: true });
     };
 
     const fail = (reason: string) => {
