@@ -34,6 +34,13 @@ jobs:
         continue-on-error: true
         run: supabase link --project-ref "$SUPABASE_PROJECT_ID" --password "$SUPABASE_DB_PASSWORD"
 
+      # The production schema predates these migration files (pending-setup.sql
+      # applied them by hand), so record them as applied instead of re-running.
+      - name: Record migrations already applied in production
+        run: |
+          supabase migration repair --status applied --remote --yes \
+            20260701143105 20260701143121 20260701160000 20260702120000 20261102120000
+
       - name: Push database migrations
         run: supabase db push --remote --yes
 
