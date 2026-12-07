@@ -35,10 +35,9 @@ jobs:
         run: supabase link --project-ref "$SUPABASE_PROJECT_ID" --password "$SUPABASE_DB_PASSWORD"
 
       - name: Push database migrations
-        continue-on-error: true
-        run: supabase db push
+        run: supabase db push --remote --yes
 
       - name: Deploy edge functions
         run: |
           supabase functions deploy delete-account analyze-meal describe-meal send-welcome-email send-nurture-emails unsubscribe resend-webhook \
-            --project-ref "$SUPABASE_PROJECT_ID"
+            --remote="$SUPABASE_PROJECT_ID" --yes
