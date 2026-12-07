@@ -8,6 +8,9 @@ const db = vi.hoisted(() => ({
   onMealFetch: null as null | (() => void),
   fetchCalls: 0,
   upserts: 0,
+  noUniqueKey: false,
+  cloudProfile: null as null | Record<string, unknown>,
+  profileUpserts: [] as Record<string, unknown>[],
 }));
 
 vi.mock("@/integrations/supabase/client", () => {
@@ -20,11 +23,29 @@ vi.mock("@/integrations/supabase/client", () => {
     return q;
   };
 
+  const profiles = () => {
+    const q: Record<string, unknown> = {};
+    q.select = () => q;
+    q.eq = () => q;
+    q.maybeSingle = async () => ({ data: db.cloudProfile ? { data: db.cloudProfile } : null, error: null });
+    q.upsert = async (row: Record<string, unknown>) => {
+      db.profileUpserts.push(row);
+      db.cloudProfile = row.data as Record<string, unknown>;
+      return { error: null };
+    };
+    return q;
+  };
+
   const meals = () => ({
     select: () => {
       let userId = "";
+      let clientId: string | null = null;
       const q: Record<string, unknown> = {};
-      q.eq = (_c: string, v: string) => ((userId = v), q);
+      q.eq = (c: string, v: string) => (c === "user_id" ? (userId = v) : (clientId = v), q);
+      q.limit = async () => ({
+        data: db.meals.filter((m) => m.user_id === userId && m.client_id === clientId),
+        error: null,
+      });
       q.order = () => q;
       q.range = async (from: number, to: number) => {
         db.fetchCalls++;
@@ -35,8 +56,24 @@ vi.mock("@/integrations/supabase/client", () => {
       };
       return q;
     },
+    insert: async (r: Row) => {
+      db.meals.push({ ...r, logged_at: String(r.data.loggedAt) });
+      return { error: null };
+    },
+    update: (r: Row) => {
+      const q: Record<string, unknown> = {};
+      let n = 0;
+      q.eq = () => {
+        if (++n < 2) return q;
+        const i = db.meals.findIndex((m) => m.user_id === r.user_id && m.client_id === r.client_id);
+        db.meals[i] = { ...r, logged_at: String(r.data.loggedAt) };
+        return Promise.resolve({ error: null });
+      };
+      return q;
+    },
     upsert: async (rows: Row[]) => {
       db.upserts++;
+      if (db.noUniqueKey) return { error: { code: "42P10", message: "no unique constraint" } };
       for (const r of rows) {
         const i = db.meals.findIndex((m) => m.user_id === r.user_id && m.client_id === r.client_id);
         const row = { ...r, logged_at: String(r.data.loggedAt) };
@@ -58,13 +95,13 @@ vi.mock("@/integrations/supabase/client", () => {
 
   return {
     supabase: {
-      from: (table: string) => (table === "meals" ? meals() : empty()),
+      from: (table: string) => (table === "meals" ? meals() : table === "profiles" ? profiles() : empty()),
       auth: { getSession: async () => ({ data: { session: { user: { id: "u1" } } } }) },
     },
   };
 });
 
-import { getMeals, getPendingMealIds, saveMeal, type Meal } from "@/lib/profile";
+import { getMeals, getPendingMealIds, getProfile, saveMeal, saveProfile, type Meal, type Profile } from "@/lib/profile";
 import { syncUserData } from "@/lib/userSync";
 import { setTimeZone } from "@/lib/dayKey";
 
@@ -96,6 +133,9 @@ describe("syncUserData", () => {
     db.onMealFetch = null;
     db.fetchCalls = 0;
     db.upserts = 0;
+    db.noUniqueKey = false;
+    db.cloudProfile = null;
+    db.profileUpserts = [];
     vi.spyOn(console, "warn").mockImplementation(() => undefined);
   });
 
@@ -137,5 +177,31 @@ describe("syncUserData", () => {
   it("coalesces overlapping syncs into one follow-up run", async () => {
     await Promise.all([syncUserData("u1"), syncUserData("u1"), syncUserData("u1")]);
     expect(db.fetchCalls).toBe(2);
+  });
+
+  it("still backs up meals when the cloud table lacks the unique key", async () => {
+    db.noUniqueKey = true;
+    db.meals = [cloudRow(meal("a", { title: "old" }))];
+    saveMeal(meal("a", { title: "new" }));
+    saveMeal(meal("b"));
+    await syncUserData("u1");
+    expect(db.meals.map((m) => [m.client_id, m.data.title]).sort()).toEqual([["a", "new"], ["b", "b"]]);
+    expect(getPendingMealIds().size).toBe(0);
+  });
+
+  it("restores the account's profile instead of overwriting it with a fresh onboarding", async () => {
+    db.cloudProfile = { name: "Original", calorieTarget: 2100 };
+    saveProfile({ name: "Fresh", calorieTarget: 1800 } as Profile);
+    await syncUserData("u1");
+    expect(getProfile()?.name).toBe("Original");
+    expect(db.profileUpserts).toHaveLength(0);
+  });
+
+  it("pushes local profile edits once this device is synced with the account", async () => {
+    db.cloudProfile = { name: "Original" };
+    await syncUserData("u1");
+    saveProfile({ name: "Edited" } as Profile);
+    await syncUserData("u1");
+    expect(db.cloudProfile?.name).toBe("Edited");
   });
 });

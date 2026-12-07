@@ -1,7 +1,8 @@
 // Bridges the on-device profile + meal cache with the per-user cloud tables.
 //
-// Meals are merged, never replaced: the local log is the source of truth for
-// anything created on this device, and the cloud only ever adds to it. Syncs
+// Meals are merged, never replaced: every local meal is uploaded and stays
+// pending until the cloud confirms it, and the cloud only ever adds to the
+// local log. The account's cloud profile wins over one this device never synced. Syncs
 // also re-read the local log right before writing, so a meal logged while a
 // request was in flight can't be overwritten by an older copy.
 
@@ -108,15 +109,41 @@ async function syncProfile(userId: string) {
 
   const cloudProfile = rowToProfile(cloudProfileRow as Record<string, unknown> | null);
 
-  if (localProfile) {
-    const { error } = await supabase
-      .from("profiles")
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      .upsert({ id: userId, ...profileToRow(localProfile) } as any, { onConflict: "id" });
-    if (error) console.warn("profile upsert failed", error);
-  } else if (cloudProfile) {
+  // A local profile this account never synced (fresh install, onboarding
+  // redone before sign-in) must not replace the account's saved profile.
+  if (cloudProfile && (!localProfile || getProfileOwner() !== userId)) {
     saveProfile(cloudProfile);
+    setProfileOwner(userId);
+  } else if (localProfile) {
+    if (await upsertProfile(userId, localProfile)) setProfileOwner(userId);
   }
+}
+
+const PROFILE_OWNER_KEY = "ratioai.profileOwner";
+
+function getProfileOwner(): string | null {
+  try {
+    return localStorage.getItem(PROFILE_OWNER_KEY);
+  } catch {
+    return null;
+  }
+}
+
+function setProfileOwner(userId: string) {
+  try {
+    localStorage.setItem(PROFILE_OWNER_KEY, userId);
+  } catch {
+    /* storage unavailable */
+  }
+}
+
+async function upsertProfile(userId: string, profile: Profile): Promise<boolean> {
+  const { error } = await supabase
+    .from("profiles")
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    .upsert({ id: userId, ...profileToRow(profile) } as any, { onConflict: "id" });
+  if (error) console.warn("profile upsert failed", error);
+  return !error;
 }
 
 /** Every meal the cloud has for this user, or null if it couldn't be read in full. */
@@ -150,10 +177,42 @@ async function uploadMeals(userId: string, meals: Meal[]): Promise<string[]> {
       .from("meals")
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
       .upsert(chunk.map((m) => mealToRow(m, userId)) as any, { onConflict: "user_id,client_id" });
-    if (error) console.warn("meals upsert failed", error);
-    else stored.push(...chunk.map((m) => m.id));
+    if (!error) {
+      stored.push(...chunk.map((m) => m.id));
+      continue;
+    }
+    console.warn("meals upsert failed, saving one by one", error);
+    for (const meal of chunk) {
+      if (await saveMealRow(userId, meal)) stored.push(meal.id);
+    }
   }
   return stored;
+}
+
+/** Upsert without ON CONFLICT, for databases missing the (user_id, client_id) unique key. */
+async function saveMealRow(userId: string, meal: Meal): Promise<boolean> {
+  const row = mealToRow(meal, userId);
+  const { data: existing, error: readError } = await supabase
+    .from("meals")
+    .select("id")
+    .eq("user_id", userId)
+    .eq("client_id", meal.id)
+    .limit(1);
+  if (readError) {
+    console.warn("meal lookup failed", readError);
+    return false;
+  }
+  const { error } = existing && existing.length > 0
+    ? await supabase
+        .from("meals")
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+        .update(row as any)
+        .eq("user_id", userId)
+        .eq("client_id", meal.id)
+    : // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      await supabase.from("meals").insert(row as any);
+  if (error) console.warn("meal save failed", error);
+  return !error;
 }
 
 async function flushDeletes(userId: string) {
@@ -229,7 +288,7 @@ export async function syncUserData(userId: string) {
  * for the network. Whatever has not arrived by the deadline is picked up by the
  * background sync in AuthSync.
  */
-export async function syncUserDataBeforeRouting(userId: string, timeoutMs = 8_000) {
+export async function syncUserDataBeforeRouting(userId: string, timeoutMs = 15_000) {
   await Promise.race([
     syncUserData(userId),
     new Promise<void>((resolve) => setTimeout(resolve, timeoutMs)),
@@ -245,11 +304,7 @@ export async function getAuthenticatedUserId(): Promise<string | null> {
 export async function pushMealToCloud(meal: Meal) {
   const userId = await getAuthenticatedUserId();
   if (!userId) return;
-  const { error } = await supabase
-    .from("meals")
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    .upsert(mealToRow(meal, userId) as any, { onConflict: "user_id,client_id" });
-  if (error) console.warn("pushMealToCloud failed", error);
+  clearPendingMeals(await uploadMeals(userId, [meal]));
 }
 
 /** Remove a meal from the signed-in user's cloud table. */
@@ -270,11 +325,12 @@ export async function pushProfileToCloud() {
   const userId = await getAuthenticatedUserId();
   const localProfile = getProfile();
   if (!userId || !localProfile) return;
-  const { error } = await supabase
-    .from("profiles")
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    .upsert({ id: userId, ...profileToRow(localProfile) } as any, { onConflict: "id" });
-  if (error) console.warn("pushProfileToCloud failed", error);
+  // Until a full sync has reconciled this device with the account, pushing could overwrite a saved profile.
+  if (getProfileOwner() !== userId) {
+    await syncUserData(userId);
+    return;
+  }
+  await upsertProfile(userId, localProfile);
 }
 
 let cloudPushTimer: ReturnType<typeof setTimeout> | null = null;
