@@ -1,9 +1,11 @@
 import { describe, it, expect, vi, afterEach } from "vitest";
 import {
+  CAMERA_RETRY_COOLDOWN_MS,
   CameraTimeoutError,
   attachStream,
   isCameraPermissionError,
   openCameraStream,
+  resetCameraOpenQueueForTests,
   withTimeout,
 } from "@/lib/camera";
 
@@ -14,7 +16,10 @@ const fakeStream = () => {
 
 const domError = (name: string) => Object.assign(new Error(name), { name });
 
-afterEach(() => vi.useRealTimers());
+afterEach(() => {
+  vi.useRealTimers();
+  resetCameraOpenQueueForTests();
+});
 
 describe("openCameraStream", () => {
   it("falls back to simpler constraints when the device rejects the first ones", async () => {
@@ -44,7 +49,7 @@ describe("openCameraStream", () => {
 
     const result = openCameraStream("environment", { getUserMedia }, 1000);
     const assertion = expect(result).rejects.toBeInstanceOf(CameraTimeoutError);
-    await vi.advanceTimersByTimeAsync(1100);
+    await vi.advanceTimersByTimeAsync(1100 + CAMERA_RETRY_COOLDOWN_MS);
     await assertion;
 
     release(stream);
@@ -94,7 +99,7 @@ describe("openCameraStream stalled attempts", () => {
       .mockResolvedValueOnce(stream);
 
     const result = openCameraStream("environment", { getUserMedia }, 9000, 4000);
-    await vi.advanceTimersByTimeAsync(4100);
+    await vi.advanceTimersByTimeAsync(4100 + CAMERA_RETRY_COOLDOWN_MS);
     await expect(result).resolves.toBe(stream);
     expect(getUserMedia).toHaveBeenCalledTimes(2);
   });

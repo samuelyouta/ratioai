@@ -11,6 +11,22 @@ export const CAMERA_START_TIMEOUT_MS = 9_000;
 /** One constraint set that never answers must not eat the whole budget; try the next, simpler one. */
 export const CAMERA_ATTEMPT_TIMEOUT_MS = 4_000;
 export const CAMERA_FRAME_TIMEOUT_MS = 5_000;
+/** iOS often needs a beat between a cancelled getUserMedia and the next one. */
+export const CAMERA_RETRY_COOLDOWN_MS = 300;
+/** If the UI is still on “starting” after this, force the timeout state (orphaned async work). */
+export const CAMERA_UI_WATCHDOG_MS =
+  CAMERA_START_TIMEOUT_MS + CAMERA_FRAME_TIMEOUT_MS + CAMERA_RETRY_COOLDOWN_MS + 2_000;
+
+/** Only one open at a time — overlapping getUserMedia calls are a common iOS hang. */
+let openTail: Promise<void> = Promise.resolve();
+
+function sleep(ms: number): Promise<void> {
+  return new Promise((resolve) => window.setTimeout(resolve, ms));
+}
+
+export function resetCameraOpenQueueForTests(): void {
+  openTail = Promise.resolve();
+}
 
 export class CameraTimeoutError extends Error {
   constructor(message = "Camera took too long to start") {
@@ -81,28 +97,40 @@ export async function openCameraStream(
 ): Promise<MediaStream> {
   if (!mediaDevices?.getUserMedia) throw new Error("Camera API unavailable");
 
-  const deadline = Date.now() + timeoutMs;
-  let lastError: unknown = null;
+  const prior = openTail;
+  let release!: () => void;
+  openTail = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  await prior;
 
-  for (const constraints of constraintLadder(facing)) {
-    const remaining = deadline - Date.now();
-    if (remaining <= 0) break;
+  try {
+    const deadline = Date.now() + timeoutMs;
+    let lastError: unknown = null;
 
-    const pending = mediaDevices.getUserMedia(constraints);
-    try {
-      return await withTimeout(pending, Math.min(remaining, attemptTimeoutMs), () => new CameraTimeoutError());
-    } catch (e) {
-      if (e instanceof CameraTimeoutError) {
-        // A stream that shows up after we gave up on it must not keep the camera running.
-        pending.then(stopStream, () => undefined);
-      } else if (isCameraPermissionError(e)) {
-        throw e;
+    for (const constraints of constraintLadder(facing)) {
+      const remaining = deadline - Date.now();
+      if (remaining <= 0) break;
+
+      const pending = mediaDevices.getUserMedia(constraints);
+      try {
+        return await withTimeout(pending, Math.min(remaining, attemptTimeoutMs), () => new CameraTimeoutError());
+      } catch (e) {
+        if (e instanceof CameraTimeoutError) {
+          // A stream that shows up after we gave up on it must not keep the camera running.
+          pending.then(stopStream, () => undefined);
+          await sleep(CAMERA_RETRY_COOLDOWN_MS);
+        } else if (isCameraPermissionError(e)) {
+          throw e;
+        }
+        lastError = e;
       }
-      lastError = e;
     }
-  }
 
-  throw lastError ?? new CameraTimeoutError();
+    throw lastError ?? new CameraTimeoutError();
+  } finally {
+    release();
+  }
 }
 
 /** Attach a stream to a <video> and resolve once it is actually showing frames. */
