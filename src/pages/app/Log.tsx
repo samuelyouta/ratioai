@@ -9,7 +9,9 @@ import { setPendingMealImage } from "@/lib/mealImageStore";
 import { isNative } from "@/lib/native";
 import { useNativeFeatures } from "@/hooks/useNativeFeatures";
 import { App as CapApp } from "@capacitor/app";
+import { Camera } from "@capacitor/camera";
 import {
+  CAMERA_UI_WATCHDOG_MS,
   CameraTimeoutError,
   isCameraPermissionError,
   openCameraStream,
@@ -48,9 +50,15 @@ const Log = () => {
   const { takePhoto, pickFromGallery, tapHaptic } = useNativeFeatures();
 
   const startToken = useRef(0);
+  const cameraStatusRef = useRef<CameraStatus>("starting");
   const restartsLeft = useRef(2);
   const lastStartAt = useRef(0);
   const [slowStart, setSlowStart] = useState(false);
+
+  const setCameraStatusSafe = useCallback((status: CameraStatus) => {
+    cameraStatusRef.current = status;
+    setCameraStatus(status);
+  }, []);
 
   const stopCamera = useCallback(() => {
     stopStream(streamRef.current);
@@ -63,30 +71,52 @@ const Log = () => {
     startToken.current += 1;
   }, []);
 
+  const ensureNativeCameraPermission = useCallback(async (): Promise<boolean> => {
+    if (!isNative()) return true;
+    try {
+      const perm = await Camera.requestPermissions({ permissions: ["camera"] });
+      return perm.camera === "granted";
+    } catch {
+      return true;
+    }
+  }, []);
+
   const startCamera = useCallback(
     async (facing: "environment" | "user" = facingMode, autoRetry = true) => {
       const token = ++startToken.current;
       lastStartAt.current = Date.now();
       const stale = () => token !== startToken.current;
 
-      setCameraStatus("starting");
+      setCameraStatusSafe("starting");
       stopCamera();
 
       if (!navigator.mediaDevices?.getUserMedia) {
-        setCameraStatus("unavailable");
+        setCameraStatusSafe("unavailable");
         return;
       }
 
       let stream: MediaStream | null = null;
+      let reachedLive = false;
+      let delegatedRetry = false;
       try {
+        if (!(await ensureNativeCameraPermission())) {
+          if (!stale()) setCameraStatusSafe("denied");
+          return;
+        }
+        if (stale()) return;
+
         stream = await openCameraStream(facing);
         if (stale()) {
           stopStream(stream);
           return;
         }
         streamRef.current = stream;
-        const video = videoRef.current;
-        if (!video) throw new Error("Camera view not ready");
+        let video = videoRef.current;
+        if (!video) {
+          await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
+          video = videoRef.current;
+        }
+        if (!video) throw new CameraTimeoutError("Camera view not ready");
         await attachStream(video, stream);
         if (stale()) return;
 
@@ -97,11 +127,12 @@ const Log = () => {
               restartsLeft.current -= 1;
               void startCamera(facing);
             } else {
-              setCameraStatus("unavailable");
+              setCameraStatusSafe("unavailable");
             }
           }),
         );
-        setCameraStatus("live");
+        reachedLive = true;
+        setCameraStatusSafe("live");
       } catch (e) {
         if (stale()) {
           stopStream(stream);
@@ -112,15 +143,28 @@ const Log = () => {
         if (e instanceof CameraTimeoutError && autoRetry) {
           // The first start after a long idle is the one most likely to stall; one quiet retry usually clears it.
           await new Promise((resolve) => window.setTimeout(resolve, 300));
-          if (!stale()) void startCamera(facing, false);
-          return;
+          if (!stale()) {
+            delegatedRetry = true;
+            void startCamera(facing, false);
+            return;
+          }
         }
-        if (isCameraPermissionError(e)) setCameraStatus("denied");
-        else if (e instanceof CameraTimeoutError) setCameraStatus("timeout");
-        else setCameraStatus("unavailable");
+        if (isCameraPermissionError(e)) setCameraStatusSafe("denied");
+        else if (e instanceof CameraTimeoutError) setCameraStatusSafe("timeout");
+        else setCameraStatusSafe("unavailable");
+      } finally {
+        if (
+          !delegatedRetry &&
+          !reachedLive &&
+          token === startToken.current &&
+          cameraStatusRef.current === "starting"
+        ) {
+          setCameraStatusSafe("timeout");
+          stopCamera();
+        }
       }
     },
-    [facingMode, stopCamera],
+    [ensureNativeCameraPermission, facingMode, setCameraStatusSafe, stopCamera],
   );
 
   const retryCamera = useCallback(() => {
@@ -137,9 +181,24 @@ const Log = () => {
     return () => window.clearTimeout(timer);
   }, [cameraStatus]);
 
+  // Last resort: cancelled overlaps can leave no active start still updating the UI.
   useEffect(() => {
-    void startCamera(facingMode);
+    if (cameraStatus !== "starting") return;
+    const timer = window.setTimeout(() => {
+      if (cameraStatusRef.current !== "starting") return;
+      cancelPendingStart();
+      stopCamera();
+      setCameraStatusSafe("timeout");
+    }, CAMERA_UI_WATCHDOG_MS);
+    return () => window.clearTimeout(timer);
+  }, [cameraStatus, cancelPendingStart, setCameraStatusSafe, stopCamera]);
+
+  useEffect(() => {
+    const frame = requestAnimationFrame(() => {
+      void startCamera(facingMode);
+    });
     return () => {
+      cancelAnimationFrame(frame);
       cancelPendingStart();
       stopCamera();
     };
