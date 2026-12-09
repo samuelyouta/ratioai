@@ -25,6 +25,7 @@ let package = Package(
         .package(name: "RevenuecatPurchasesCapacitor", path: "../../../node_modules/@revenuecat/purchases-capacitor"),
         .package(name: "AppsflyerCapacitorPlugin", path: "../../../node_modules/appsflyer-capacitor-plugin"),
         .package(name: "CapacitorAppleHealth", path: "../../../plugins/capacitor-apple-health"),
+        .package(name: "CapacitorMealCamera", path: "../../../plugins/capacitor-meal-camera"),
         .package(name: "CapacitorTiktokEvents", path: "../../../plugins/capacitor-tiktok-events")
     ],
     targets: [
@@ -46,6 +47,7 @@ let package = Package(
                 .product(name: "RevenuecatPurchasesCapacitor", package: "RevenuecatPurchasesCapacitor"),
                 .product(name: "AppsflyerCapacitorPlugin", package: "AppsflyerCapacitorPlugin"),
                 .product(name: "CapacitorAppleHealth", package: "CapacitorAppleHealth"),
+                .product(name: "CapacitorMealCamera", package: "CapacitorMealCamera"),
                 .product(name: "CapacitorTiktokEvents", package: "CapacitorTiktokEvents")
             ]
         )

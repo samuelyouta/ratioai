@@ -81,6 +81,13 @@
     min-height: 100dvh;
   }
 
+  /* Lets the native camera preview show through the Log viewfinder. */
+  html.native-camera,
+  html.native-camera body,
+  html.native-camera #root {
+    background: transparent !important;
+  }
+
 }
 
 /*
