@@ -7,6 +7,13 @@ import MealPickerSheet from "@/components/app/MealPickerSheet";
 import { compressImageForAnalysis, isLikelyImageFile } from "@/lib/image";
 import { setPendingMealImage } from "@/lib/mealImageStore";
 import { isNative } from "@/lib/native";
+import {
+  captureMealPhoto,
+  flipMealCamera,
+  startMealCamera,
+  stopMealCamera,
+  usesNativeMealCamera,
+} from "@/lib/mealCamera";
 import { useNativeFeatures } from "@/hooks/useNativeFeatures";
 import { App as CapApp } from "@capacitor/app";
 import { Camera as NativeCamera } from "@capacitor/camera";
@@ -26,7 +33,7 @@ import { isVoiceRecordingSupported } from "@/lib/voiceRecorder";
 import { toast } from "sonner";
 import { useT } from "@/i18n";
 
-type CameraStatus = "starting" | "live" | "denied" | "unavailable" | "timeout" | "native";
+type CameraStatus = "starting" | "live" | "denied" | "unavailable" | "timeout";
 
 const Log = () => {
   const navigate = useNavigate();
@@ -45,9 +52,7 @@ const Log = () => {
   const previewRef = useRef<string | null>(null);
   scanningRef.current = scanning;
   previewRef.current = previewUrl;
-  // The in-page camera stays black on iOS (WKWebView). Use the system camera there.
-  const preferSystemCamera = isNative();
-  const [cameraStatus, setCameraStatus] = useState<CameraStatus>(preferSystemCamera ? "native" : "starting");
+  const [cameraStatus, setCameraStatus] = useState<CameraStatus>("starting");
   const [facingMode, setFacingMode] = useState<"environment" | "user">("environment");
   const { takePhoto, pickFromGallery, tapHaptic } = useNativeFeatures();
 
@@ -66,6 +71,7 @@ const Log = () => {
     stopStream(streamRef.current);
     streamRef.current = null;
     if (videoRef.current) videoRef.current.srcObject = null;
+    if (usesNativeMealCamera()) void stopMealCamera();
   }, []);
 
   /** Invalidates any start that is still in flight, so a late stream can't resurrect the camera. */
@@ -169,16 +175,30 @@ const Log = () => {
     [ensureNativeCameraPermission, facingMode, setCameraStatusSafe, stopCamera],
   );
 
+  const startNativePreview = useCallback(
+    async (facing: "environment" | "user") => {
+      setCameraStatusSafe("starting");
+      try {
+        await startMealCamera(facing);
+        setCameraStatusSafe("live");
+      } catch (e) {
+        const message = e instanceof Error ? e.message : String(e);
+        setCameraStatusSafe(/denied/i.test(message) ? "denied" : "unavailable");
+      }
+    },
+    [setCameraStatusSafe],
+  );
+
   const retryCamera = useCallback(() => {
-    if (preferSystemCamera) {
-      setCameraStatusSafe("native");
+    if (Date.now() - lastStartAt.current < 1_000) return;
+    lastStartAt.current = Date.now();
+    restartsLeft.current = 2;
+    if (usesNativeMealCamera()) {
+      void startNativePreview(facingMode);
       return;
     }
-    // Foreground events can arrive twice (page visibility and the native app state); one start is enough.
-    if (Date.now() - lastStartAt.current < 1_000) return;
-    restartsLeft.current = 2;
     void startCamera();
-  }, [preferSystemCamera, setCameraStatusSafe, startCamera]);
+  }, [facingMode, startCamera, startNativePreview]);
 
   useEffect(() => {
     setSlowStart(false);
@@ -200,7 +220,26 @@ const Log = () => {
   }, [cameraStatus, cancelPendingStart, setCameraStatusSafe, stopCamera]);
 
   useEffect(() => {
-    if (preferSystemCamera) return;
+    if (!usesNativeMealCamera()) return;
+    let cancelled = false;
+    setCameraStatusSafe("starting");
+    startMealCamera("environment")
+      .then(() => {
+        if (!cancelled) setCameraStatusSafe("live");
+      })
+      .catch((e: unknown) => {
+        if (cancelled) return;
+        const message = e instanceof Error ? e.message : String(e);
+        setCameraStatusSafe(/denied/i.test(message) ? "denied" : "unavailable");
+      });
+    return () => {
+      cancelled = true;
+      void stopMealCamera();
+    };
+  }, [setCameraStatusSafe]);
+
+  useEffect(() => {
+    if (usesNativeMealCamera()) return;
     const frame = requestAnimationFrame(() => {
       void startCamera(facingMode);
     });
@@ -209,7 +248,7 @@ const Log = () => {
       cancelPendingStart();
       stopCamera();
     };
-  }, [facingMode, preferSystemCamera, startCamera, stopCamera, cancelPendingStart]);
+  }, [facingMode, startCamera, stopCamera, cancelPendingStart]);
 
   // A backgrounded app loses its camera; release it and bring it back on return.
   useEffect(() => {
@@ -384,8 +423,25 @@ const Log = () => {
     }
   };
 
+  const captureFromNativePreview = async () => {
+    if (!scanAllowed()) return;
+    setScanning(true);
+    void tapHaptic();
+    try {
+      const dataUrl = await captureMealPhoto();
+      await storeAndAnalyze(dataUrl);
+    } catch {
+      toast.error(t("log.captureFail"));
+      setScanning(false);
+    }
+  };
+
   const handleShutter = async () => {
     if (scanning) return;
+    if (usesNativeMealCamera() && cameraStatus === "live") {
+      await captureFromNativePreview();
+      return;
+    }
     if (cameraStatus === "live") {
       await captureFromStream();
       return;
@@ -395,19 +451,24 @@ const Log = () => {
 
   const flipCamera = () => {
     if (scanning) return;
+    if (usesNativeMealCamera() && cameraStatus === "live") {
+      void flipMealCamera().then((facing) => setFacingMode(facing));
+      return;
+    }
     setFacingMode((prev) => (prev === "environment" ? "user" : "environment"));
   };
 
   const showLive = cameraStatus === "live" && !previewUrl;
+  const nativeLive = showLive && usesNativeMealCamera();
   const scansLeft = scansLeftToday();
 
   return (
     <motion.div
       initial={{ opacity: 0 }}
       animate={{ opacity: 1 }}
-      className="h-[100dvh] bg-background flex flex-col relative overflow-hidden"
+      className={`h-[100dvh] flex flex-col relative overflow-hidden ${nativeLive ? "bg-transparent" : "bg-background"}`}
     >
-      <div className={`flex-1 min-h-0 relative overflow-hidden ${showLive ? "bg-black" : "bg-background"}`}>
+      <div className={`flex-1 min-h-0 relative overflow-hidden ${nativeLive ? "bg-transparent" : showLive ? "bg-black" : "bg-background"}`}>
         {/* Live camera feed */}
         <video
           ref={videoRef}
@@ -415,7 +476,7 @@ const Log = () => {
           playsInline
           muted
           className={`absolute inset-0 w-full h-full object-cover transition-opacity ${
-            showLive ? "opacity-100" : "opacity-0 pointer-events-none"
+            nativeLive || !showLive ? "opacity-0 pointer-events-none" : "opacity-100"
           }`}
         />
 
@@ -425,13 +486,7 @@ const Log = () => {
 
         {!showLive && !previewUrl && (
           <div className="absolute inset-0 bg-gradient-to-b from-muted/50 to-card flex flex-col items-center justify-center gap-3 px-6">
-            {cameraStatus === "native" ? (
-              <>
-                <Camera className="w-8 h-8 text-primary" />
-                <p className="text-sm text-foreground font-medium text-center">{t("log.snap")}</p>
-                <p className="text-xs text-muted-foreground text-center">{t("log.nativeHelp")}</p>
-              </>
-            ) : cameraStatus === "starting" ? (
+            {cameraStatus === "starting" ? (
               <>
                 <Loader2 className="w-6 h-6 text-primary animate-spin" />
                 <p className="text-sm text-primary font-medium tracking-wide">{t("log.starting")}</p>
