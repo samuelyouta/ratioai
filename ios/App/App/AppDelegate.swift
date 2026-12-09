@@ -8,10 +8,7 @@ class AppDelegate: UIResponder, UIApplicationDelegate {
     var window: UIWindow?
 
     func application(_ application: UIApplication, didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]?) -> Bool {
-        if let apiKey = Bundle.main.object(forInfoDictionaryKey: "RevenueCatAPIKey") as? String,
-           !apiKey.isEmpty {
-            RatioAiRevenueCat.configure(apiKey: apiKey)
-        }
+        RatioAiFacebook.applicationDidFinishLaunching(application, launchOptions: launchOptions)
         return true
     }
 

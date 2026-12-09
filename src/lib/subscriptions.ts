@@ -114,24 +114,30 @@ export async function configureRevenueCat(appUserId?: string): Promise<boolean> 
   const platform = Capacitor.getPlatform();
 
   if (platform === "ios") {
-    // AppDelegate configures RevenueCat before the WebView loads (Info.plist RevenueCatAPIKey).
-    // Calling configure again crashes the native SDK.
-    const { isConfigured: sdkReady } = await Purchases.isConfigured();
-    if (!sdkReady) {
-      const apiKey = import.meta.env.VITE_REVENUECAT_IOS_API_KEY;
-      if (!apiKey) {
-        console.warn("RevenueCat iOS API key missing");
-        return false;
+    const apiKey = import.meta.env.VITE_REVENUECAT_IOS_API_KEY;
+    if (!apiKey) {
+      console.warn("RevenueCat iOS API key missing");
+      return false;
+    }
+    if (apiKey.startsWith("test_")) {
+      console.warn("RevenueCat iOS API key looks like a test key; use an appl_… key in release builds");
+    }
+    try {
+      const { isConfigured: sdkReady } = await Purchases.isConfigured();
+      if (!sdkReady) {
+        if (import.meta.env.DEV) {
+          await Purchases.setLogLevel({ level: LOG_LEVEL.DEBUG });
+        }
+        await Purchases.configure({
+          apiKey,
+          appUserID: appUserId,
+        });
+      } else if (appUserId) {
+        await Purchases.logIn({ appUserID: appUserId });
       }
-      if (import.meta.env.DEV) {
-        await Purchases.setLogLevel({ level: LOG_LEVEL.DEBUG });
-      }
-      await Purchases.configure({
-        apiKey,
-        appUserID: appUserId,
-      });
-    } else if (appUserId) {
-      await Purchases.logIn({ appUserID: appUserId });
+    } catch (e) {
+      console.warn("RevenueCat configure failed", e);
+      return false;
     }
     if (!configured) void enableAppleAdsAttribution();
     configured = true;

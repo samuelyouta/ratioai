@@ -4,6 +4,9 @@ import { TooltipProvider } from "@/components/ui/tooltip";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { BrowserRouter, Routes, Route, Navigate } from "react-router-dom";
 import { useEffect } from "react";
+import { configureRevenueCat } from "@/lib/subscriptions";
+import { initAdTracking } from "@/lib/adEvents";
+import { isNative } from "@/lib/native";
 import { startReminderScheduler, ensureNotificationPermission } from "@/lib/reminders";
 import { startTrialReminderWatcher } from "@/lib/trialReminder";
 import { useHardwareBack } from "@/hooks/useHardwareBack";
@@ -99,6 +102,15 @@ const App = () => {
   useViewportFix();
 
   useEffect(() => {
+    if (isNative()) {
+      void configureRevenueCat().catch((e) => console.warn("RevenueCat configure failed", e));
+      try {
+        initAdTracking();
+      } catch (e) {
+        console.warn("Ad tracking init failed", e);
+      }
+    }
+
     ensureNotificationPermission();
     applyTheme(getActiveTheme());
     recordVisit();

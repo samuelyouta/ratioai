@@ -27,7 +27,12 @@ workflows:
       - name: Install npm dependencies
         script: npm install
       - name: Build web assets
-        script: npm run build
+        script: |
+          if [ -n "$VITE_REVENUECAT_IOS_API_KEY" ] && echo "$VITE_REVENUECAT_IOS_API_KEY" | grep -q '^test_'; then
+            echo "::error::VITE_REVENUECAT_IOS_API_KEY is a RevenueCat TEST key. Release builds need an appl_… production key in the ratioai_env group."
+            exit 1
+          fi
+          npm run build
       - name: Sync Capacitor iOS
         script: npx cap sync ios
       - name: Increment build number
