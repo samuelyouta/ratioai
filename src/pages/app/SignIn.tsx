@@ -10,11 +10,10 @@ import {
   formatOAuthError,
   browserPendingMessage,
   consumeAuthRedirect,
-  getPostSignInPath,
   passwordSignInError,
+  routeAfterSignIn,
 } from "@/lib/auth";
 import { syncUserDataBeforeRouting } from "@/lib/userSync";
-import { getProfile } from "@/lib/profile";
 import { translate, useT } from "@/i18n";
 
 /**
@@ -78,10 +77,13 @@ const SignIn = () => {
       setErr(t("auth.noAccount"));
       return;
     }
-    await syncUserDataBeforeRouting(user.id);
-    navigate(getPostSignInPath(Boolean(getProfile()), consumeAuthRedirect(from)), {
-      replace: true,
-    });
+    const result = await syncUserDataBeforeRouting(user.id);
+    const next = routeAfterSignIn(result, consumeAuthRedirect(from));
+    if (!next) {
+      setErr(t("auth.restoreFailed"));
+      return;
+    }
+    navigate(next, { replace: true });
   };
 
   const handleOAuth = async (provider: "google" | "apple") => {
@@ -136,10 +138,13 @@ const SignIn = () => {
       setErr(passwordSignInError(error?.message));
       return;
     }
-    await syncUserDataBeforeRouting(data.user.id);
-    navigate(getPostSignInPath(Boolean(getProfile()), consumeAuthRedirect(from)), {
-      replace: true,
-    });
+    const result = await syncUserDataBeforeRouting(data.user.id);
+    const next = routeAfterSignIn(result, consumeAuthRedirect(from));
+    if (!next) {
+      setErr(t("auth.restoreFailed"));
+      return;
+    }
+    navigate(next, { replace: true });
   };
 
   /** A typed password means "sign me in", not "email me a link". */

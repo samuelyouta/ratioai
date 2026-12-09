@@ -401,6 +401,7 @@ export const pt: Record<TranslationKey, string> = {
   "auth.cancelled": "O login com {provider} foi cancelado. Tente novamente ou entre com seu e-mail e senha.",
   "auth.noAccount": "Login feito, mas nenhuma conta foi criada. Tente novamente.",
   "auth.failed": "Falha no login. Tente novamente.",
+  "auth.restoreFailed": "Não foi possível carregar a sua conta. Verifique a ligação e tente novamente.",
   "auth.validEmail": "Informe um e-mail válido.",
   "auth.enterPassword": "Informe sua senha.",
   "auth.linkFail": "Não foi possível enviar o link. Tente novamente.",

@@ -399,6 +399,7 @@ export const en = {
   "auth.cancelled": "{provider} sign-in was cancelled. Try again, or sign in with your email and password.",
   "auth.noAccount": "Signed in, but no account was created. Try again.",
   "auth.failed": "Sign-in failed. Try again.",
+  "auth.restoreFailed": "We couldn't load your saved account. Check your connection and try again.",
   "auth.validEmail": "Enter a valid email.",
   "auth.enterPassword": "Enter your password.",
   "auth.linkFail": "Could not send link. Try again.",

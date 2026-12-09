@@ -102,7 +102,7 @@ vi.mock("@/integrations/supabase/client", () => {
 });
 
 import { getMeals, getPendingMealIds, getProfile, saveMeal, saveProfile, type Meal, type Profile } from "@/lib/profile";
-import { syncUserData } from "@/lib/userSync";
+import { profileFromCloudRow, syncUserData } from "@/lib/userSync";
 import { setTimeZone } from "@/lib/dayKey";
 
 const meal = (id: string, over: Partial<Meal> = {}): Meal => ({
@@ -195,6 +195,24 @@ describe("syncUserData", () => {
     await syncUserData("u1");
     expect(getProfile()?.name).toBe("Original");
     expect(db.profileUpserts).toHaveLength(0);
+  });
+
+  it("restores a profile that was saved in table columns", () => {
+    const profile = profileFromCloudRow({ name: "Sam", calorie_target: 2100, goal: "lose" });
+    expect(profile?.name).toBe("Sam");
+    expect(profile?.calorieTarget).toBe(2100);
+    expect(profile?.goal).toBe("lose");
+  });
+
+  it("does not treat the empty sign-up row as a finished account", () => {
+    expect(profileFromCloudRow({ id: "u1", name: null, data: null, calorie_target: null })).toBeNull();
+  });
+
+  it("lets someone with cloud meals in even when the profile row is empty", async () => {
+    db.meals = [cloudRow(meal("lunch"))];
+    await syncUserData("u1");
+    expect(getProfile()?.calorieTarget).toBe(2000);
+    expect(getMeals().map((m) => m.id)).toEqual(["lunch"]);
   });
 
   it("pushes local profile edits once this device is synced with the account", async () => {

@@ -401,6 +401,7 @@ export const de: Record<TranslationKey, string> = {
   "auth.cancelled": "Die Anmeldung mit {provider} wurde abgebrochen. Versuche es erneut oder melde dich mit E-Mail und Passwort an.",
   "auth.noAccount": "Angemeldet, aber es wurde kein Konto erstellt. Versuche es erneut.",
   "auth.failed": "Anmeldung fehlgeschlagen. Versuche es erneut.",
+  "auth.restoreFailed": "Dein gespeichertes Konto konnte nicht geladen werden. Prüfe die Verbindung und versuche es erneut.",
   "auth.validEmail": "Gib eine gültige E-Mail-Adresse ein.",
   "auth.enterPassword": "Gib dein Passwort ein.",
   "auth.linkFail": "Link konnte nicht gesendet werden. Versuche es erneut.",

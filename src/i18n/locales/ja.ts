@@ -401,6 +401,7 @@ export const ja: Record<TranslationKey, string> = {
   "auth.cancelled": "{provider}でのサインインがキャンセルされました。もう一度お試しいただくか、メールアドレスとパスワードでサインインしてください。",
   "auth.noAccount": "サインインしましたが、アカウントが作成されませんでした。もう一度お試しください。",
   "auth.failed": "サインインに失敗しました。もう一度お試しください。",
+  "auth.restoreFailed": "保存されたアカウントを読み込めませんでした。接続を確認して、もう一度お試しください。",
   "auth.validEmail": "有効なメールアドレスを入力してください。",
   "auth.enterPassword": "パスワードを入力してください。",
   "auth.linkFail": "リンクを送信できませんでした。もう一度お試しください。",

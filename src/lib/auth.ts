@@ -2,8 +2,6 @@ import { Capacitor } from "@capacitor/core";
 import { Browser } from "@capacitor/browser";
 import { supabase } from "@/integrations/supabase/client";
 import { SocialLogin } from "@capgo/capacitor-social-login";
-import { isSubscriptionRequired } from "@/lib/subscriptions";
-
 export type OAuthProvider = "google" | "apple";
 
 const AUTH_REDIRECT_KEY = "ratioai.auth_redirect";
@@ -84,10 +82,19 @@ export function getLaunchPath(hasProfile: boolean, hasSession: boolean): string 
  */
 export function getPostSignInPath(hasProfile: boolean, redirect: string): string {
   if (!hasProfile) return "/app/onboarding/goal";
-  // iOS always continues into the free-trial funnel. The app itself stays
-  // behind RequireSubscription until a plan is active.
-  if (isSubscriptionRequired()) return "/app/trial";
+  // Returning accounts go straight to the app. RequireSubscription still
+  // sends people without a plan into the trial. New accounts onboard first.
   return redirect;
+}
+
+/** Null means "stay on sign-in" because the cloud could not be read. */
+export function routeAfterSignIn(
+  result: { hasAccountData: boolean; failed: boolean },
+  redirect: string,
+): string | null {
+  if (result.hasAccountData) return getPostSignInPath(true, redirect);
+  if (result.failed) return null;
+  return getPostSignInPath(false, redirect);
 }
 
 /** Turn a Supabase password error into something a user can act on. */
