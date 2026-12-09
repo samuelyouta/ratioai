@@ -3,10 +3,9 @@ import { useNavigate } from "react-router-dom";
 import { motion } from "framer-motion";
 import { Loader2, Mail, CheckCircle } from "lucide-react";
 import { Capacitor } from "@capacitor/core";
-import { signInWithOAuth, getEmailRedirectUrl, formatOAuthError, consumeAuthRedirect } from "@/lib/auth";
+import { signInWithOAuth, getEmailRedirectUrl, formatOAuthError, consumeAuthRedirect, routeAfterSignIn } from "@/lib/auth";
 import { supabase } from "@/integrations/supabase/client";
 import { syncUserDataBeforeRouting } from "@/lib/userSync";
-import { getProfile } from "@/lib/profile";
 
 interface AuthOptionsProps {
   /** Optional path to send the user to after successful auth (email magic link redirect). */
@@ -35,8 +34,12 @@ const AuthOptions = ({ redirectPath = "/app", compact }: AuthOptionsProps) => {
       setErr("Signed in, but no session was created. Try again.");
       return;
     }
-    await syncUserDataBeforeRouting(session.user.id);
-    const next = getProfile() ? consumeAuthRedirect(redirectPath) : "/app/welcome";
+    const result = await syncUserDataBeforeRouting(session.user.id);
+    const next = routeAfterSignIn(result, consumeAuthRedirect(redirectPath));
+    if (!next) {
+      setErr("We couldn't load your saved account. Check your connection and try again.");
+      return;
+    }
     navigate(next, { replace: true });
   };
 

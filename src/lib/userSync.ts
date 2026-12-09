@@ -41,10 +41,63 @@ function profileToRow(p: Profile) {
   };
 }
 
-function rowToProfile(row: Record<string, unknown> | null): Profile | null {
+function num(value: unknown): number | null {
+  return typeof value === "number" && Number.isFinite(value) ? value : null;
+}
+
+/**
+ * A saved account, whether the profile lives in the `data` blob or in columns.
+ * An empty row created at sign-up (no name, no targets) is not a finished setup.
+ */
+export function profileFromCloudRow(row: Record<string, unknown> | null): Profile | null {
   if (!row) return null;
-  if (row.data && typeof row.data === "object") return row.data as Profile;
-  return null;
+  const raw = row.data;
+  const blob =
+    raw && typeof raw === "object" && !Array.isArray(raw) ? (raw as Partial<Profile>) : null;
+  const calorieTarget = blob?.calorieTarget ?? num(row.calorie_target);
+  const name = blob?.name ?? (typeof row.name === "string" ? row.name : "");
+  const hasSetup = Boolean(calorieTarget || name || blob?.createdAt || row.goal);
+  if (!hasSetup) return null;
+  return {
+    name,
+    gender: blob?.gender ?? (row.gender as Profile["gender"]) ?? "other",
+    age: blob?.age ?? num(row.age) ?? 30,
+    heightCm: blob?.heightCm ?? num(row.height_cm) ?? 170,
+    weightKg: blob?.weightKg ?? num(row.weight_kg) ?? 70,
+    unit: blob?.unit ?? "metric",
+    activity: blob?.activity ?? (row.activity as Profile["activity"]) ?? "moderate",
+    goal: blob?.goal ?? (row.goal as Profile["goal"]) ?? "maintain",
+    calorieTarget: calorieTarget || 2000,
+    proteinTarget: blob?.proteinTarget ?? num(row.protein_target) ?? 150,
+    carbsTarget: blob?.carbsTarget ?? num(row.carbs_target) ?? 200,
+    fatTarget: blob?.fatTarget ?? num(row.fat_target) ?? 65,
+    createdAt:
+      blob?.createdAt ??
+      (typeof row.created_at === "string" ? row.created_at : new Date().toISOString()),
+  };
+}
+
+function rowToProfile(row: Record<string, unknown> | null): Profile | null {
+  return profileFromCloudRow(row);
+}
+
+/** Lets someone who already has meals back in when their profile blob was empty. */
+function profileFromMeals(): Profile {
+  return {
+    name: "",
+    gender: "other",
+    age: 30,
+    heightCm: 170,
+    weightKg: 70,
+    unit: "metric",
+    activity: "moderate",
+    goal: "maintain",
+    calorieTarget: 2000,
+    proteinTarget: 150,
+    carbsTarget: 200,
+    fatTarget: 65,
+    createdAt: new Date().toISOString(),
+  };
 }
 
 /** Cloud meal payload without photo binaries (kept on-device only). */
@@ -99,13 +152,17 @@ async function hydrateFromAnonymousSession() {
   }
 }
 
-async function syncProfile(userId: string) {
+async function syncProfile(userId: string): Promise<"ok" | "failed"> {
   const localProfile = getProfile();
-  const { data: cloudProfileRow } = await supabase
+  const { data: cloudProfileRow, error } = await supabase
     .from("profiles")
     .select("*")
     .eq("id", userId)
     .maybeSingle();
+  if (error) {
+    console.warn("profile fetch failed", error);
+    return "failed";
+  }
 
   const cloudProfile = rowToProfile(cloudProfileRow as Record<string, unknown> | null);
 
@@ -117,6 +174,7 @@ async function syncProfile(userId: string) {
   } else if (localProfile) {
     if (await upsertProfile(userId, localProfile)) setProfileOwner(userId);
   }
+  return "ok";
 }
 
 const PROFILE_OWNER_KEY = "ratioai.profileOwner";
@@ -241,44 +299,58 @@ async function pushPendingMeals(userId: string, alsoMissingFrom?: Set<string>) {
   await flushDeletes(userId);
 }
 
-let running: Promise<void> | null = null;
+let running: Promise<SyncResult> | null = null;
 let rerunRequested = false;
 
-async function runFullSync(userId: string) {
+const emptySync: SyncResult = { hasAccountData: false, failed: true };
+
+export type SyncResult = { hasAccountData: boolean; failed: boolean };
+
+async function runFullSync(userId: string): Promise<SyncResult> {
   await hydrateFromAnonymousSession();
-  await syncProfile(userId);
+  const profileState = await syncProfile(userId);
 
   const cloud = await fetchCloudMeals(userId);
   if (cloud) {
     mergeMealsIntoLocal(cloud);
     await pushPendingMeals(userId, new Set(cloud.map((m) => m.id)));
+    if (!getProfile() && cloud.length > 0) {
+      saveProfile(profileFromMeals());
+      setProfileOwner(userId);
+    }
   } else {
     await pushPendingMeals(userId);
   }
+
+  const hasAccountData = Boolean(getProfile());
+  return { hasAccountData, failed: !hasAccountData && (profileState === "failed" || cloud === null) };
 }
 
 /**
  * Two-way merge between local cache and cloud tables for the signed-in user.
  * Safe to call repeatedly; overlapping calls are coalesced into one follow-up run.
  */
-export async function syncUserData(userId: string) {
+export async function syncUserData(userId: string): Promise<SyncResult> {
   if (running) {
     rerunRequested = true;
     return running;
   }
   running = (async () => {
+    let result = emptySync;
     try {
       do {
         rerunRequested = false;
         try {
-          await runFullSync(userId);
+          result = await runFullSync(userId);
         } catch (e) {
           console.warn("syncUserData failed", e);
+          result = { hasAccountData: Boolean(getProfile()), failed: !getProfile() };
         }
       } while (rerunRequested);
     } finally {
       running = null;
     }
+    return result;
   })();
   return running;
 }
@@ -288,10 +360,15 @@ export async function syncUserData(userId: string) {
  * for the network. Whatever has not arrived by the deadline is picked up by the
  * background sync in AuthSync.
  */
-export async function syncUserDataBeforeRouting(userId: string, timeoutMs = 15_000) {
-  await Promise.race([
+export async function syncUserDataBeforeRouting(userId: string, timeoutMs = 15_000): Promise<SyncResult> {
+  return Promise.race([
     syncUserData(userId),
-    new Promise<void>((resolve) => setTimeout(resolve, timeoutMs)),
+    new Promise<SyncResult>((resolve) =>
+      setTimeout(
+        () => resolve({ hasAccountData: Boolean(getProfile()), failed: !getProfile() }),
+        timeoutMs,
+      ),
+    ),
   ]);
 }
 

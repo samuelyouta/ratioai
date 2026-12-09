@@ -9,7 +9,7 @@ import { setPendingMealImage } from "@/lib/mealImageStore";
 import { isNative } from "@/lib/native";
 import { useNativeFeatures } from "@/hooks/useNativeFeatures";
 import { App as CapApp } from "@capacitor/app";
-import { Camera } from "@capacitor/camera";
+import { Camera as NativeCamera } from "@capacitor/camera";
 import {
   CAMERA_UI_WATCHDOG_MS,
   CameraTimeoutError,
@@ -26,7 +26,7 @@ import { isVoiceRecordingSupported } from "@/lib/voiceRecorder";
 import { toast } from "sonner";
 import { useT } from "@/i18n";
 
-type CameraStatus = "starting" | "live" | "denied" | "unavailable" | "timeout";
+type CameraStatus = "starting" | "live" | "denied" | "unavailable" | "timeout" | "native";
 
 const Log = () => {
   const navigate = useNavigate();
@@ -45,7 +45,9 @@ const Log = () => {
   const previewRef = useRef<string | null>(null);
   scanningRef.current = scanning;
   previewRef.current = previewUrl;
-  const [cameraStatus, setCameraStatus] = useState<CameraStatus>("starting");
+  // The in-page camera stays black on iOS (WKWebView). Use the system camera there.
+  const preferSystemCamera = isNative();
+  const [cameraStatus, setCameraStatus] = useState<CameraStatus>(preferSystemCamera ? "native" : "starting");
   const [facingMode, setFacingMode] = useState<"environment" | "user">("environment");
   const { takePhoto, pickFromGallery, tapHaptic } = useNativeFeatures();
 
@@ -74,7 +76,7 @@ const Log = () => {
   const ensureNativeCameraPermission = useCallback(async (): Promise<boolean> => {
     if (!isNative()) return true;
     try {
-      const perm = await Camera.requestPermissions({ permissions: ["camera"] });
+      const perm = await NativeCamera.requestPermissions({ permissions: ["camera"] });
       return perm.camera === "granted";
     } catch {
       return true;
@@ -168,11 +170,15 @@ const Log = () => {
   );
 
   const retryCamera = useCallback(() => {
+    if (preferSystemCamera) {
+      setCameraStatusSafe("native");
+      return;
+    }
     // Foreground events can arrive twice (page visibility and the native app state); one start is enough.
     if (Date.now() - lastStartAt.current < 1_000) return;
     restartsLeft.current = 2;
     void startCamera();
-  }, [startCamera]);
+  }, [preferSystemCamera, setCameraStatusSafe, startCamera]);
 
   useEffect(() => {
     setSlowStart(false);
@@ -194,6 +200,7 @@ const Log = () => {
   }, [cameraStatus, cancelPendingStart, setCameraStatusSafe, stopCamera]);
 
   useEffect(() => {
+    if (preferSystemCamera) return;
     const frame = requestAnimationFrame(() => {
       void startCamera(facingMode);
     });
@@ -202,7 +209,7 @@ const Log = () => {
       cancelPendingStart();
       stopCamera();
     };
-  }, [facingMode, startCamera, stopCamera, cancelPendingStart]);
+  }, [facingMode, preferSystemCamera, startCamera, stopCamera, cancelPendingStart]);
 
   // A backgrounded app loses its camera; release it and bring it back on return.
   useEffect(() => {
@@ -400,7 +407,7 @@ const Log = () => {
       animate={{ opacity: 1 }}
       className="h-[100dvh] bg-background flex flex-col relative overflow-hidden"
     >
-      <div className="flex-1 min-h-0 relative bg-black overflow-hidden">
+      <div className={`flex-1 min-h-0 relative overflow-hidden ${showLive ? "bg-black" : "bg-background"}`}>
         {/* Live camera feed */}
         <video
           ref={videoRef}
@@ -418,7 +425,13 @@ const Log = () => {
 
         {!showLive && !previewUrl && (
           <div className="absolute inset-0 bg-gradient-to-b from-muted/50 to-card flex flex-col items-center justify-center gap-3 px-6">
-            {cameraStatus === "starting" ? (
+            {cameraStatus === "native" ? (
+              <>
+                <Camera className="w-8 h-8 text-primary" />
+                <p className="text-sm text-foreground font-medium text-center">{t("log.snap")}</p>
+                <p className="text-xs text-muted-foreground text-center">{t("log.nativeHelp")}</p>
+              </>
+            ) : cameraStatus === "starting" ? (
               <>
                 <Loader2 className="w-6 h-6 text-primary animate-spin" />
                 <p className="text-sm text-primary font-medium tracking-wide">{t("log.starting")}</p>

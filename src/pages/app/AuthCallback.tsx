@@ -1,9 +1,8 @@
 import { useEffect, useRef, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
-import { consumeAuthRedirect, getPostSignInPath } from "@/lib/auth";
+import { consumeAuthRedirect, routeAfterSignIn } from "@/lib/auth";
 import { syncUserDataBeforeRouting } from "@/lib/userSync";
-import { getProfile } from "@/lib/profile";
 
 /**
  * Web OAuth / magic-link landing page.
@@ -24,8 +23,17 @@ const AuthCallback = () => {
       if (doneRef.current) return;
       doneRef.current = true;
       setMessage("Restoring your data…");
-      await syncUserDataBeforeRouting(userId);
-      navigate(getPostSignInPath(Boolean(getProfile()), consumeAuthRedirect()), { replace: true });
+      const result = await syncUserDataBeforeRouting(userId);
+      const next = routeAfterSignIn(result, consumeAuthRedirect());
+      navigate(
+        next ?? "/app/signin",
+        next
+          ? { replace: true }
+          : {
+              replace: true,
+              state: { error: "We couldn't load your saved account. Check your connection and try again." },
+            },
+      );
     };
 
     const fail = (reason: string) => {

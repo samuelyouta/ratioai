@@ -401,6 +401,7 @@ export const ko: Record<TranslationKey, string> = {
   "auth.cancelled": "{provider} 로그인이 취소됐어요. 다시 시도하거나 이메일과 비밀번호로 로그인하세요.",
   "auth.noAccount": "로그인됐지만 계정이 생성되지 않았어요. 다시 시도해 주세요.",
   "auth.failed": "로그인에 실패했어요. 다시 시도해 주세요.",
+  "auth.restoreFailed": "저장된 계정을 불러오지 못했습니다. 연결을 확인한 뒤 다시 시도하세요.",
   "auth.validEmail": "올바른 이메일을 입력하세요.",
   "auth.enterPassword": "비밀번호를 입력하세요.",
   "auth.linkFail": "링크를 보낼 수 없어요. 다시 시도해 주세요.",

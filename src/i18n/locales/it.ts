@@ -401,6 +401,7 @@ export const it: Record<TranslationKey, string> = {
   "auth.cancelled": "L'accesso con {provider} è stato annullato. Riprova oppure accedi con email e password.",
   "auth.noAccount": "Accesso effettuato, ma nessun account è stato creato. Riprova.",
   "auth.failed": "Accesso non riuscito. Riprova.",
+  "auth.restoreFailed": "Impossibile caricare il tuo account. Controlla la connessione e riprova.",
   "auth.validEmail": "Inserisci un'email valida.",
   "auth.enterPassword": "Inserisci la tua password.",
   "auth.linkFail": "Impossibile inviare il link. Riprova.",

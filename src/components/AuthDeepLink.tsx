@@ -6,11 +6,10 @@ import { Browser } from "@capacitor/browser";
 import {
   completeNativeAuthFromUrl,
   consumeAuthRedirect,
-  getPostSignInPath,
   isAuthFlowPath,
+  routeAfterSignIn,
   parseAuthParamsFromUrl,
 } from "@/lib/auth";
-import { getProfile } from "@/lib/profile";
 import { syncUserDataBeforeRouting } from "@/lib/userSync";
 import { supabase } from "@/integrations/supabase/client";
 
@@ -38,8 +37,12 @@ const AuthDeepLink = () => {
         navigate("/app/signin", { replace: true, state: { error: "Sign-in did not complete. Try again." } });
         return;
       }
-      await syncUserDataBeforeRouting(userId);
-      navigate(getPostSignInPath(Boolean(getProfile()), consumeAuthRedirect()), { replace: true });
+      const result = await syncUserDataBeforeRouting(userId);
+      const next = routeAfterSignIn(result, consumeAuthRedirect());
+      navigate(next ?? "/app/signin", {
+        replace: true,
+        state: next ? undefined : { error: "We couldn't load your saved account. Check your connection and try again." },
+      });
     };
 
     const finish = async (url: string, source: "launch" | "open") => {

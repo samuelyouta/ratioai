@@ -401,6 +401,7 @@ export const zh: Record<TranslationKey, string> = {
   "auth.cancelled": "{provider} 登录已取消。请重试，或使用邮箱和密码登录。",
   "auth.noAccount": "已登录，但未创建账号。请重试。",
   "auth.failed": "登录失败，请重试。",
+  "auth.restoreFailed": "无法加载你已保存的账户。请检查网络后再试。",
   "auth.validEmail": "请输入有效的邮箱。",
   "auth.enterPassword": "请输入密码。",
   "auth.linkFail": "无法发送链接，请重试。",
