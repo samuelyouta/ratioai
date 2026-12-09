@@ -100,8 +100,6 @@
 	<true/>
 	<key>GIDClientID</key>
 	<string>115954156521-8d5o95c67lpkr7dht14bg9nquq4ju209.apps.googleusercontent.com</string>
-	<key>RevenueCatAPIKey</key>
-	<string>appl_CEwnanMdaFcELNOLPeEDZySNdUX</string>
 	<key>UIBackgroundModes</key>
 	<array>
 		<string>remote-notification</string>

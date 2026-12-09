@@ -17,13 +17,10 @@ npx cap open ios
 
 ## RevenueCat (native iOS)
 
-RevenueCat is configured in **AppDelegate** on launch (Capacitor UIKit app — not SwiftUI `@main`):
+RevenueCat is configured once from JavaScript after the UI mounts (`configureRevenueCat` in `src/lib/subscriptions.ts`). Do not also call `Purchases.configure` from `AppDelegate` — a second configure crashes the app on launch.
 
-- API key: `ios/App/App/Info.plist` → `RevenueCatAPIKey`
-- Bootstrap: `ios/App/CapApp-SPM/Sources/CapApp-SPM/CapApp-SPM.swift`
+- API key: Codemagic `ratioai_env` → `VITE_REVENUECAT_IOS_API_KEY` (an `appl_…` key, not `test_…`)
 - JS paywall: `@revenuecat/purchases-capacitor` via `src/lib/subscriptions.ts`
-
-Replace the test key with your production `appl_...` key before App Store release.
 
 ## Info.plist privacy strings
 

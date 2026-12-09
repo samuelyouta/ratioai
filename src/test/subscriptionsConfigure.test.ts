@@ -32,7 +32,7 @@ describe("configureRevenueCat on iOS", () => {
     purchases.logIn.mockClear();
   });
 
-  it("does not call configure again when AppDelegate already initialized RevenueCat", async () => {
+  it("does not call configure again when RevenueCat is already initialized", async () => {
     const { configureRevenueCat } = await import("@/lib/subscriptions");
     await configureRevenueCat();
     expect(purchases.configure).not.toHaveBeenCalled();

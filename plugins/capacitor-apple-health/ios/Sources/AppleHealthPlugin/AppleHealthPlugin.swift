@@ -17,7 +17,15 @@ public class AppleHealthPlugin: CAPPlugin, CAPBridgedPlugin {
         CAPPluginMethod(name: "getActiveEnergy", returnType: CAPPluginReturnPromise)
     ]
 
-    private let store = HKHealthStore()
+    /// Created on first use. Building it in `init` can abort launch when the
+    /// HealthKit entitlement is missing from the installed profile.
+    private var store: HKHealthStore?
+
+    private func healthStore() -> HKHealthStore? {
+        guard HKHealthStore.isHealthDataAvailable() else { return nil }
+        if store == nil { store = HKHealthStore() }
+        return store
+    }
 
     private var activeEnergyType: HKQuantityType? {
         HKQuantityType.quantityType(forIdentifier: .activeEnergyBurned)
@@ -29,6 +37,10 @@ public class AppleHealthPlugin: CAPPlugin, CAPBridgedPlugin {
 
     @objc func requestAuthorization(_ call: CAPPluginCall) {
         guard HKHealthStore.isHealthDataAvailable(), let type = activeEnergyType else {
+            call.reject("Apple Health is not available on this device")
+            return
+        }
+        guard let store = healthStore() else {
             call.reject("Apple Health is not available on this device")
             return
         }
@@ -66,6 +78,10 @@ public class AppleHealthPlugin: CAPPlugin, CAPBridgedPlugin {
             }
             let kcal = stats?.sumQuantity()?.doubleValue(for: .kilocalorie()) ?? 0
             call.resolve(["kilocalories": kcal])
+        }
+        guard let store = healthStore() else {
+            call.resolve(["kilocalories": 0])
+            return
         }
         store.execute(query)
     }
