@@ -13,10 +13,8 @@ class SceneDelegate: UIResponder, UIWindowSceneDelegate {
     ) {
         guard let windowScene = scene as? UIWindowScene else { return }
 
-        let window = self.window ?? windowScene.windows.first ?? UIWindow(windowScene: windowScene)
-        if window.rootViewController == nil {
-            window.rootViewController = UIStoryboard(name: "Main", bundle: nil).instantiateInitialViewController()
-        }
+        let window = UIWindow(windowScene: windowScene)
+        window.rootViewController = BridgeViewController()
         window.makeKeyAndVisible()
         self.window = window
 
