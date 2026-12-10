@@ -19,7 +19,6 @@ class AppDelegate: UIResponder, UIApplicationDelegate {
     ) -> UISceneConfiguration {
         let config = UISceneConfiguration(name: "Default Configuration", sessionRole: connectingSceneSession.role)
         config.delegateClass = SceneDelegate.self
-        config.storyboard = UIStoryboard(name: "Main", bundle: nil)
         return config
     }
 
