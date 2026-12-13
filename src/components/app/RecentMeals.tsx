@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { motion } from "framer-motion";
 import { getRecentUniqueMeals, relogMeal, type Meal } from "@/lib/profile";
+import { trackMealLogged } from "@/lib/mixpanel";
 import { formatDayLabel, todayKey, type DayKey } from "@/lib/dayKey";
 import { toast } from "sonner";
 import { useT } from "@/i18n";
@@ -34,6 +35,7 @@ const RecentMeals = ({ limit = 6, variant = "row", title, day, onLogged }: Props
   const handleRelog = (m: Meal) => {
     setBusyId(m.id);
     const copy = relogMeal(m, targetDay);
+    trackMealLogged(m.source);
     toast.success(t("relog.toast"), {
       description: t("relog.toastDesc", {
         title: copy.title,

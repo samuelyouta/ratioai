@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { Search } from "lucide-react";
 import { Sheet } from "@/components/app/Sheet";
 import { getMeals, mealDay, relogMeal, type Meal } from "@/lib/profile";
+import { trackMealLogged } from "@/lib/mixpanel";
 import { formatDayLabel, formatTimeOfDay, todayKey, type DayKey } from "@/lib/dayKey";
 import { toast } from "sonner";
 import { useT } from "@/i18n";
@@ -53,6 +54,7 @@ const MealPickerSheet = ({ open, day, onClose, onLogged }: Props) => {
 
   const handleLog = (m: Meal) => {
     const copy = relogMeal(m, targetDay);
+    trackMealLogged(m.source);
     toast.success(t("relog.toast"), {
       description: t("relog.toastDesc", {
         title: copy.title,

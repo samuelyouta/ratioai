@@ -11,7 +11,7 @@ import {
 } from "@/lib/voiceRecorder";
 import { createMealId, saveMeal, type Meal, type MealItem } from "@/lib/profile";
 import { maybeRequestReview } from "@/lib/reviewPrompt";
-import { trackEvent } from "@/lib/mixpanel";
+import { trackMealLogged } from "@/lib/mixpanel";
 import { formatDayLabel, isToday, timestampForDay } from "@/lib/dayKey";
 import { readDayParam, withDay } from "@/lib/loggingDay";
 import { toast } from "@/hooks/use-toast";
@@ -229,7 +229,7 @@ const Describe = () => {
       notes: t("desc.notes", { text: text.trim() }),
     };
     const outcome = saveMeal(meal);
-    if (outcome.ok) trackEvent("Meal Logged", { source: meal.source ?? "voice" });
+    if (outcome.ok) trackMealLogged(meal.source ?? "voice");
     if (!outcome.ok) {
       toast({
         title: t("desc.storage"),

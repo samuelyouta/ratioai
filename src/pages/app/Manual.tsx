@@ -4,7 +4,7 @@ import { motion } from "framer-motion";
 import { ArrowLeft, Plus, Minus } from "lucide-react";
 import { createMealId, saveMeal, type Meal, type MealItem } from "@/lib/profile";
 import { maybeRequestReview } from "@/lib/reviewPrompt";
-import { trackEvent } from "@/lib/mixpanel";
+import { trackMealLogged } from "@/lib/mixpanel";
 import { formatDayLabel, isToday, timestampForDay } from "@/lib/dayKey";
 import { readDayParam, withDay } from "@/lib/loggingDay";
 import { toast } from "@/hooks/use-toast";
@@ -97,7 +97,7 @@ const Manual = () => {
       verified: true,
     };
     const outcome = saveMeal(meal);
-    if (outcome.ok) trackEvent("Meal Logged", { source: "manual" });
+    if (outcome.ok) trackMealLogged("manual");
     if (!outcome.ok) {
       toast({
         title: t("man.saveFail"),

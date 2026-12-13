@@ -8,8 +8,8 @@ const ProductAnalytics = () => {
   const { pathname } = useLocation();
 
   useEffect(() => {
-    const { name, props } = eventForPath(pathname);
-    trackEvent(name, props);
+    const event = eventForPath(pathname);
+    if (event) trackEvent(event.name, event.props);
   }, [pathname]);
 
   return null;

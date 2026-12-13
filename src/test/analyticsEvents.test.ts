@@ -1,23 +1,38 @@
 import { describe, expect, it } from "vitest";
-import { eventForPath } from "@/lib/analyticsEvents";
+import { ONBOARDING_STEP_ORDER, eventForPath } from "@/lib/analyticsEvents";
 
 describe("eventForPath", () => {
-  it("orders the onboarding funnel from welcome through analyzing", () => {
-    const welcome = eventForPath("/app/welcome");
-    const goal = eventForPath("/app/onboarding/goal");
-    const analyzing = eventForPath("/app/onboarding/analyzing");
-    expect(welcome).toEqual({
+  it("uses the Mixpanel step names in funnel order", () => {
+    const steps = [
+      "/app/welcome",
+      "/app/onboarding/goal",
+      "/app/onboarding/name",
+      "/app/onboarding/gender",
+      "/app/onboarding/dob",
+      "/app/onboarding/body",
+      "/app/onboarding/activity",
+      "/app/onboarding/health",
+      "/app/onboarding/source",
+      "/app/onboarding/blocker",
+      "/app/onboarding/analyzing",
+    ].map((path) => eventForPath(path)?.props.step);
+
+    expect(steps).toEqual([...ONBOARDING_STEP_ORDER]);
+    expect(eventForPath("/app/onboarding/goal")).toEqual({
       name: "Onboarding Step Viewed",
-      props: { step: "Welcome", step_index: 1, path: "/app/welcome" },
+      props: { step: "Goal" },
     });
-    expect(goal.name).toBe("Onboarding Step Viewed");
-    expect(goal.props.step).toBe("Goal");
-    expect(analyzing.props.step).toBe("Analyzing");
-    expect(Number(analyzing.props.step_index)).toBeGreaterThan(Number(goal.props.step_index));
   });
 
-  it("tracks the paywall as a screen, not an onboarding step", () => {
-    expect(eventForPath("/app/paywall").name).toBe("Screen Viewed");
-    expect(eventForPath("/app/paywall").props.screen).toBe("Paywall");
+  it("tracks only Trial, Paywall, and Today as Screen Viewed", () => {
+    expect(eventForPath("/app/trial")).toEqual({
+      name: "Screen Viewed",
+      props: { screen: "Trial" },
+    });
+    expect(eventForPath("/app/paywall")?.props.screen).toBe("Paywall");
+    expect(eventForPath("/app/today")?.props.screen).toBe("Today");
+    expect(eventForPath("/app/signin")).toBeNull();
+    expect(eventForPath("/app/trial/reminder")).toBeNull();
+    expect(eventForPath("/app/log")).toBeNull();
   });
 });

@@ -20,6 +20,7 @@ const AuthSync = () => {
 
     supabase.auth.getSession().then(({ data: { session } }) => {
       if (session?.user) {
+        identifyUser(session.user.id);
         runSync(session.user.id);
         enrollNurture(session.user.id);
       }
@@ -40,7 +41,7 @@ const AuthSync = () => {
       }
       if (session?.user && event === "SIGNED_IN") {
         trackSignIn(session.user);
-        trackEvent("Signed In", { provider: session.user.app_metadata?.provider ?? "email" });
+        trackEvent("Signed In");
       }
       if (event === "SIGNED_OUT") {
         trackSignOut();
