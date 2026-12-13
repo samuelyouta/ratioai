@@ -3,6 +3,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { registerCloudSyncListener } from "@/lib/cloudSyncTrigger";
 import { scheduleCloudPush, syncUserData } from "@/lib/userSync";
 import { trackSignIn, trackSignOut } from "@/lib/adEvents";
+import { identifyUser, resetMixpanel, trackEvent } from "@/lib/mixpanel";
 
 /**
  * Keeps authenticated users' local profile + meals in sync with cloud tables.
@@ -34,11 +35,16 @@ const AuthSync = () => {
       if (session?.user && (event === "SIGNED_IN" || event === "INITIAL_SESSION")) {
         enrollNurture(session.user.id);
       }
+      if (session?.user && (event === "SIGNED_IN" || event === "INITIAL_SESSION")) {
+        identifyUser(session.user.id);
+      }
       if (session?.user && event === "SIGNED_IN") {
         trackSignIn(session.user);
+        trackEvent("Signed In", { provider: session.user.app_metadata?.provider ?? "email" });
       }
       if (event === "SIGNED_OUT") {
         trackSignOut();
+        resetMixpanel();
       }
     });
 

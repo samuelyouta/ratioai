@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { ArrowLeft, Loader2, Minus, Pencil, Plus, Share2 } from "lucide-react";
 import { createMealId, getMeals, saveMeal, updateMeal, type Meal } from "@/lib/profile";
 import { maybeRequestReview } from "@/lib/reviewPrompt";
+import { trackEvent } from "@/lib/mixpanel";
 import {
   activeItems,
   foodToItem,
@@ -190,6 +191,7 @@ const Analyze = () => {
       };
 
       const outcome = saveMeal(meal);
+      if (outcome.ok) trackEvent("Meal Logged", { source: "photo" });
       if (!outcome.ok) {
         setSaving(false);
         toast.error(t("an.saveFail"), {
