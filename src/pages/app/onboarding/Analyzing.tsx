@@ -3,6 +3,7 @@ import { useNavigate } from "react-router-dom";
 import { motion, AnimatePresence } from "framer-motion";
 import { supabase } from "@/integrations/supabase/client";
 import { trackOnboardingCompleted } from "@/lib/adEvents";
+import { trackEvent } from "@/lib/mixpanel";
 import { getPostSignInPath } from "@/lib/auth";
 import { useT, type TranslationKey } from "@/i18n";
 
@@ -25,6 +26,7 @@ const Analyzing = () => {
     const tLeave = setTimeout(() => setLeaving(true), TOTAL_MS - 350);
     const tNav = setTimeout(() => {
       trackOnboardingCompleted();
+      trackEvent("Onboarding Completed");
       void (async () => {
         // Users who signed in before onboarding must not be signed out here.
         // Doing so dropped them back on the login screen after every attempt,

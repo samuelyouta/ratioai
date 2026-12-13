@@ -4,6 +4,7 @@ import { TooltipProvider } from "@/components/ui/tooltip";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { BrowserRouter, Routes, Route, Navigate } from "react-router-dom";
 import { useEffect } from "react";
+import { initMixpanel } from "@/lib/mixpanel";
 import { configureRevenueCat } from "@/lib/subscriptions";
 import { initAdTracking } from "@/lib/adEvents";
 import { isNative } from "@/lib/native";
@@ -22,6 +23,7 @@ import RequireAuth from "./components/RequireAuth";
 import RequireSubscription from "./components/RequireSubscription";
 import AuthSync from "./components/AuthSync";
 import AuthDeepLink from "./components/AuthDeepLink";
+import ProductAnalytics from "./components/ProductAnalytics";
 import { SubscriptionProvider } from "@/hooks/useSubscription";
 import { AuthProvider } from "@/hooks/useAuth";
 import SignIn from "./pages/app/SignIn";
@@ -102,6 +104,7 @@ const App = () => {
   useViewportFix();
 
   useEffect(() => {
+    initMixpanel();
     if (isNative()) {
       void configureRevenueCat().catch((e) => console.warn("RevenueCat configure failed", e));
       try {
@@ -135,6 +138,7 @@ const App = () => {
             <SubscriptionProvider>
               <AuthSync />
               <AuthDeepLink />
+              <ProductAnalytics />
               <AppRoutes />
             </SubscriptionProvider>
           </AuthProvider>
